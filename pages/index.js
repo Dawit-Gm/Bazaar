@@ -59,7 +59,7 @@ export default function Home({ products, categories }) {
 
   return (
     <Layout>
-      <DefaultSeo
+     {/* <DefaultSeo
         title="Buy Plastic Products Online With a Factory Price Option in Addis Ababa, Ethiopia"
         description="Shop affordable plastic products With a Factory Price Option at Ethiopia’s top online store, Bazaar.com. Find chairs, tables, kitchenwares, and more. Enjoy quick delivery in Addis Ababa and save time and money."
         canonical="https://www.bazaar.et/"
@@ -82,7 +82,33 @@ export default function Home({ products, categories }) {
             content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
           },
         ]}
-      />
+      />*/)
+      <DefaultSeo
+title="Bazaar — Ethiopian Handcrafts, Souvenirs & Household Essentials"
+titleTemplate="%s | Bazaar.et"
+description="Shop authentic Ethiopian souvenirs and handicrafts — wood & leather crafts, metalwork, religious artifacts, beaded work — plus everyday household essentials and women's products. Fair prices in ETB, delivery in Addis Ababa."
+canonical="https://www.bazaar.et/"
+openGraph={{
+url: 'https://www.bazaar.et/',
+title: 'Bazaar — Ethiopian Handcrafts, Souvenirs & Household Essentials',
+description:
+"Shop authentic Ethiopian souvenirs and handicrafts — wood & leather crafts, metalwork, religious artifacts — plus household essentials. ETB prices, delivery in Addis Ababa.",
+images: imageUrls.map((url) => ({ url })),
+site_name: 'Bazaar',
+}}
+additionalLinkTags={[
+{
+rel: 'icon',
+href: '/favicon.ico',
+},
+]}
+additionalMetaTags={[
+{
+name: 'google-site-verification',
+content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
+},
+]}
+/>
       <JsonLd
         itemScope
         itemType="http://schema.org/WebPage"
@@ -104,7 +130,7 @@ export default function Home({ products, categories }) {
             <div key={index} className="carousel-item">
               <Image 
               src={imageUrl}
-              alt={`Image ${index + 1}`}
+              alt={`Bazaar — Ethiopian crafts and household products, banner ${index + 1}`}
               width={1200}
               height={600}
               layout="responsive"
