@@ -82,7 +82,7 @@ export default function Home({ products, categories }) {
             content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
           },
         ]}
-      />*/)
+      />*/}
       <DefaultSeo
 title="Bazaar — Ethiopian Handcrafts, Souvenirs & Household Essentials"
 titleTemplate="%s | Bazaar.et"
