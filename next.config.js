@@ -1,15 +1,4 @@
-{/* @type {import('next').NextConfig}
-const nextConfig = {
-  reactStrictMode: true,
-  images: {
-    domains: ['res.cloudinary.com'],
-  },
-};
-
-module.exports = nextConfig;*/}
-
-/** @type {import('next').NextConfig} */
-const nextConfig = {
+{/*const nextConfig = {
   //output: 'export',
   reactStrictMode: true,
   images: {
@@ -21,6 +10,39 @@ const nextConfig = {
         pathname: '/**',
       },
     ],
+  },
+};
+
+module.exports = nextConfig;*/}
+
+// Destination im: next.config.js (replace the whole file)
+
+const securityHeaders = [
+  // Browsers remember to use HTTPS for 1 year. Add "; includeSubDomains" only if EVERY
+  // subdomain of bazaar.et (mail, blog, ...) also works over HTTPS.
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+];
+
+/** @type {import('next').NextConfig} */
+const nextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'res.cloudinary.com',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
   },
 };
 

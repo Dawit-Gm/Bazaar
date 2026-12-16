@@ -83,6 +83,9 @@ function AdminUsersScreen() {
                 Users
               </Link>
             </li>
+            <li>
+              <Link href="/admin/orders">Orders</Link>
+            </li>
           </ul>
         </div>
         <div className="overflow-x-auto md:col-span-3">

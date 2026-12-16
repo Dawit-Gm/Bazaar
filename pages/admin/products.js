@@ -109,6 +109,9 @@ export default function AdminProdcutsScreen() {
             <li>
               <Link href="/admin/users">Users</Link>
             </li>
+            <li>
+              <Link href="/admin/orders">Orders</Link>
+           </li>
           </ul>
         </div>
 
