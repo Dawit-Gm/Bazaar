@@ -13,8 +13,9 @@ import { BsCart4 } from 'react-icons/bs';
 import { Bars3Icon } from '@heroicons/react/24/solid';
 import { BsX } from 'react-icons/bs';
 import Image from 'next/image';
+import Head from 'next/head';
 
-export default function Layout({children}) {
+export default function Layout({ children, title }) {
   const { data: session } = useSession();
   const { state, dispatch } = useContext(Store);
   const { cart } = state;
@@ -46,6 +47,7 @@ export default function Layout({children}) {
   ];
      const userMenu = [
     {label: 'Profile', href: '/profile'},
+    {label: 'My Orders', href: '/orders'},
     ...(session && session.user && session.user.isAdmin ? [{label: 'AdminDashboard', 
     href: '/admin/dashboard'}] : []),
     {label: 'Logout', href: '#', onClick: logoutClickHandler} 
@@ -79,6 +81,10 @@ export default function Layout({children}) {
    
   return (
     <>
+      <Head>
+        {title && <title>{`${title} | Bazaar`}</title>}
+        {isAdminRoute && <meta name="robots" content="noindex,nofollow" />}
+      </Head>
       <ToastContainer position="bottom-center" limit={1} />
       <div className="flex  min-h-screen flex-col justify-between">
       <header className="header">

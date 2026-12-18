@@ -1,7 +1,7 @@
 import Layout from '../components/Layout'
 export default function AboutPage() {
   return (
-    <Layout>
+    <Layout title="About Us">
       <div className="about text-left ml-40 mr-40">
       <b><h1 className="about text-center">  About Us </h1></b>
 <p>Welcome to Bazaar.et, your one-stop shop for high-quality plastic products. 

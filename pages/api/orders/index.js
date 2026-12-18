@@ -13,6 +13,7 @@ import Product from '../../../models/Product';
 import Order from '../../../models/Order';
 import db from '../../../utils/db';
 import { rateLimit, checkLimit } from '../../../utils/rateLimit';
+import { notifyNewOrder } from '../../../utils/notify';
 
 const MAX_LINES = 20;
 const MAX_QTY = 10;
@@ -159,9 +160,10 @@ export default async function handler(req, res) {
       );
     });
 
-    // 6. TODO: notify YOU (Telegram bot / SMS / email) that a new request arrived, and
-    //    confirm receipt to the customer. On Vercel, await it (or use waitUntil from
-    //    @vercel/functions), otherwise the function may freeze before it is sent.
+    // 6. Tell the shop owner on Telegram. This never fails the order: notifyNewOrder swallows
+    //    every error and gives up after 4 seconds. It is awaited so Vercel does not freeze
+    //    the function before the message is sent.
+    await notifyNewOrder(order);
     return res.status(201).json({
       orderId: order._id,
       itemsPrice: order.itemsPrice,
