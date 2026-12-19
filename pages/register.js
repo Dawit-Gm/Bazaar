@@ -1,3 +1,4 @@
+// Destination in: pages/register.js  (replaces the whole file)
 import Link from 'next/link';
 import React, { useEffect } from 'react';
 import { signIn, useSession } from 'next-auth/react';
@@ -12,11 +13,14 @@ export default function LoginScreen() {
   const { data: session } = useSession();
 
   const router = useRouter();
-  const { redirect } = router.query;
+  // Only allow redirects to a path on this site ("/cart"), never "https://evil.com" or "//evil.com"
+  const rawRedirect = router.query.redirect;
+  const redirect =
+    typeof rawRedirect === 'string' && /^\/(?![\/\\])/.test(rawRedirect) ? rawRedirect : '/';
 
   useEffect(() => {
     if (session?.user) {
-      router.push(redirect || '/');
+      router.push(redirect);
     }
   }, [router, session, redirect]);
 
@@ -93,7 +97,7 @@ export default function LoginScreen() {
             type="password"
             {...register('password', {
               required: 'Please enter password',
-              minLength: { value: 6, message: 'password is more than 5 chars' },
+              minLength: { value: 8, message: 'Password must be at least 8 characters' },
             })}
             className="w-full"
             id="password"
@@ -113,8 +117,8 @@ export default function LoginScreen() {
               required: 'Please enter confirm password',
               validate: (value) => value === getValues('password'),
               minLength: {
-                value: 6,
-                message: 'confirm password is more than 5 chars',
+                value: 8,
+                message: 'Confirm password must be at least 8 characters',
               },
             })}
           />
@@ -134,7 +138,7 @@ export default function LoginScreen() {
         </div>
         <div className="mb-4 ">
            Already have an account? &nbsp;
-          <Link href={`/login?redirect=${redirect || '/'}`}>LogIn</Link>
+          <Link href={`/login?redirect=${encodeURIComponent(redirect)}`}>LogIn</Link>
         </div>
       </form>
     </Layout>

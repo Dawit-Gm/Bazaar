@@ -11,9 +11,8 @@ import ProductItem from '../components/ProductItem';
 import Product from '../models/Product';
 import db from '../utils/db';
 import { Store } from '../utils/Store';
+import { SITE_URL } from '../utils/site';
 
-// Use the same host as the product page and next-sitemap.config.js
-const SITE_URL = 'https://bazaar.et';
 const PAGE_SIZE = 24;
 const MAX_PAGE = 500;
 

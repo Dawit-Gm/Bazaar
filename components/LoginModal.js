@@ -1,3 +1,4 @@
+// Destination in: components/LoginModal.js  (replaces the whole file)
 import { useState, useEffect } from 'react';
 import { signIn } from 'next-auth/react';
 import { useForm } from 'react-hook-form';
@@ -200,7 +201,6 @@ export default function LoginModal({ isOpen, onClose }) {
                   type="password"
                   {...register('password', {
                     required: 'Please enter password',
-                    minLength: { value: 6, message: 'Password must be more than 5 chars' },
                   })}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500"
                 />

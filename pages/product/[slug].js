@@ -10,14 +10,12 @@ import Layout from '../../components/Layout';
 import Product from '../../models/Product';
 import db from '../../utils/db';
 import { Store } from '../../utils/Store';
+import { SITE_URL } from '../../utils/site';
 
 import '@fortawesome/fontawesome-free/css/all.css';
 import { BsPhoneVibrate } from 'react-icons/bs';
 import { DefaultSeo } from 'next-seo';
 
-// Use ONE host everywhere: the one your domain redirects to (bazaar.et or www.bazaar.et).
-// Keep it identical to `siteUrl` in next-sitemap.config.js.
-const SITE_URL = 'https://bazaar.et';
 
 // Helper function to split name into English and Amharic parts
 const splitBilingualName = (name) => {

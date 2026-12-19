@@ -1,3 +1,4 @@
+// Destination in: components/Layout.js  (replaces the whole file; same as the earlier title version plus encodeURIComponent in the search box)
 import { signOut, useSession } from 'next-auth/react';
 import TawkTo from './TawkTo';
 import Link from 'next/link';
@@ -35,7 +36,7 @@ export default function Layout({ children, title }) {
   const isAdminRoute = router.pathname.startsWith('/admin');
   const submitHandler = (e) => {
     e.preventDefault();
-    router.push(`/search?query=${query}`);
+    router.push(`/search?query=${encodeURIComponent(query)}`);
   };
   const [open, setOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);

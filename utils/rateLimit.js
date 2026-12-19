@@ -1,11 +1,14 @@
-// Destination in utils/rateLimit.js
+// Destination in: utils/rateLimit.js  (replaces the whole file)
 //
-// npm i @upstash/ratelimit @upstash/redis
+// Needs: npm i @upstash/ratelimit @upstash/redis
 // Env (free tier is enough): UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN
 //
-// In-memory counters do NOT work on Vercel (each serverless instance has its own
-// memory), so production needs a shared store. Without the Upstash env vars this
-// falls back to per-instance memory: fine for `npm run dev`, only best-effort in prod.
+// In-memory counters do NOT work on Vercel (each serverless instance has its own memory),
+// so production needs a shared store. Without the Upstash variables this falls back to
+// per-instance memory: fine for `npm run dev`, only best-effort in production.
+//
+// If Redis itself is unreachable the limiter FAILS OPEN (the request is allowed and the
+// error is logged), so an Upstash outage can never lock customers out of the shop.
 import { Ratelimit } from '@upstash/ratelimit';
 import { Redis } from '@upstash/redis';
 
@@ -29,22 +32,27 @@ export async function checkLimit(bucket, identifier, { limit, windowSec }) {
   const id = `${bucket}:${identifier}`;
 
   if (redis) {
-    const k = `${bucket}:${limit}:${windowSec}`;
-    if (!limiters.has(k)) {
-      limiters.set(
-        k,
-        new Ratelimit({
-          redis,
-          limiter: Ratelimit.slidingWindow(limit, `${windowSec} s`),
-          prefix: `bazaar:${bucket}`,
-        })
-      );
+    try {
+      const k = `${bucket}:${limit}:${windowSec}`;
+      if (!limiters.has(k)) {
+        limiters.set(
+          k,
+          new Ratelimit({
+            redis,
+            limiter: Ratelimit.slidingWindow(limit, `${windowSec} s`),
+            prefix: `bazaar:${bucket}`,
+          })
+        );
+      }
+      const r = await limiters.get(k).limit(identifier);
+      return {
+        success: r.success,
+        retryAfterSec: Math.max(1, Math.ceil((r.reset - Date.now()) / 1000)),
+      };
+    } catch (err) {
+      console.error('[rateLimit] Redis error, allowing the request:', err?.name || 'error');
+      return { success: true, retryAfterSec: 0 };
     }
-    const r = await limiters.get(k).limit(identifier);
-    return {
-      success: r.success,
-      retryAfterSec: Math.max(1, Math.ceil((r.reset - Date.now()) / 1000)),
-    };
   }
 
   if (!warned && process.env.NODE_ENV === 'production') {

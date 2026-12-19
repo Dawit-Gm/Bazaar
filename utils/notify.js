@@ -7,7 +7,8 @@
 //                       (each person must press Start on the bot once)
 // It NEVER throws and gives up after 4 seconds, so a Telegram problem can't break an order.
 
-const SITE_URL = 'https://bazaar.et';
+import { SITE_URL } from './site';
+
 const API = 'https://api.telegram.org';
 const TIMEOUT_MS = 4000;
 

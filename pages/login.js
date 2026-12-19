@@ -1,3 +1,4 @@
+// Destination in: pages/login.js  (replaces the whole file)
 import Link from 'next/link';
 import React, { useEffect } from 'react';
 import { signIn, useSession } from 'next-auth/react';
@@ -11,11 +12,14 @@ export default function LoginScreen() {
   const { data: session } = useSession();
 
   const router = useRouter();
-  const { redirect } = router.query;
+  // Only allow redirects to a path on this site ("/cart"), never "https://evil.com" or "//evil.com"
+  const rawRedirect = router.query.redirect;
+  const redirect =
+    typeof rawRedirect === 'string' && /^\/(?![\/\\])/.test(rawRedirect) ? rawRedirect : '/';
 
   useEffect(() => {
     if (session?.user) {
-      router.push(redirect || '/');
+      router.push(redirect);
     }
   }, [router, session, redirect]);
 
@@ -47,7 +51,7 @@ export default function LoginScreen() {
         <div className="mb-6 space-y-3">
           <button
             onClick={() =>
-              signIn('google', { callbackUrl: redirect || '/' })
+              signIn('google', { callbackUrl: redirect })
             }
             className="w-full flex items-center justify-center gap-3 bg-white border border-gray-300 text-gray-700 py-3 px-4 rounded-lg hover:bg-gray-50 transition font-medium shadow-sm"
           >
@@ -62,7 +66,7 @@ export default function LoginScreen() {
 
           <button
             onClick={() =>
-              signIn('facebook', { callbackUrl: redirect || '/' })
+              signIn('facebook', { callbackUrl: redirect })
             }
             className="w-full flex items-center justify-center gap-3 bg-[#1877F2] text-white py-3 px-4 rounded-lg hover:bg-[#166fe5] transition font-medium shadow-sm"
           >
@@ -111,8 +115,7 @@ export default function LoginScreen() {
               type="password"
               {...register('password', {
                 required: 'Please enter password',
-                minLength: { value: 6, message: 'password is more than 5 chars' },
-              })}
+                              })}
               className="w-full"
               id="password"
             ></input>
@@ -127,7 +130,7 @@ export default function LoginScreen() {
 
           <div className="mb-4">
             Don&apos;t have an account? &nbsp;
-            <Link href={`/register?redirect=${redirect || '/'}`}>Register</Link>
+            <Link href={`/register?redirect=${encodeURIComponent(redirect)}`}>Register</Link>
           </div>
         </form>
       </div>

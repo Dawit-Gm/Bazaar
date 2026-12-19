@@ -1,96 +1,329 @@
 # Bazaar
 
-**Bazaar** is an Ethiopian e-commerce platform connecting local artisans and manufacturers with customers across Ethiopia. Shop authentic handcrafted souvenirs — wood & leather crafts, metalwork, religious artifacts, and handicrafts — alongside everyday household essentials and women's products, all priced in ETB with delivery in Addis Ababa.
+**Bazaar** ([www.bazaar.et](https://www.bazaar.et)) is an Ethiopian online shop for authentic handcrafts, souvenirs and household essentials, priced in ETB with delivery in Addis Ababa. Customers send an **order request**; the shop confirms the goods, quotes the delivery price, and the order is paid in cash on delivery.
 
-🌐 Live site: [https://www.bazaar.et](https://www.bazaar.et)
+This document is for developers: architecture, data model, API, security controls, setup and operations.
 
-## Features
+## Contents
 
-- **Product catalog** across categories: Home & Plastics, Souvenirs & Crafts (wood, leather, metalwork, religious artifacts, handicrafts), and Beauty & Women's Products
-- **Bilingual support** — English and Amharic
-- **Cart & cash-on-delivery ordering** with manual fulfillment workflow
-- **User accounts** — registration, profiles (NextAuth)
-- **Admin dashboard** — manage products, users, and orders
-- **Live customer chat** (Tawk.to)
-- **SEO** — sitemap, structured data, Open Graph tags, Google Search Console verified
+1. [Architecture](#architecture)
+2. [Order-request flow](#order-request-flow)
+3. [Data models](#data-models)
+4. [API reference](#api-reference)
+5. [Security](#security)
+6. [Environment variables](#environment-variables)
+7. [Local setup](#local-setup)
+8. [Data migrations](#data-migrations)
+9. [External services](#external-services)
+10. [Deployment](#deployment)
+11. [SEO](#seo)
+12. [Project structure](#project-structure)
+13. [Scripts](#scripts)
+14. [Known limitations and roadmap](#known-limitations-and-roadmap)
 
-## Tech Stack
+## Architecture
+
+```
+Browser ──► Vercel CDN ──► Next.js 16 (Pages Router, serverless functions)
+                              ├── getServerSideProps pages  (home, search, product)  ──┐
+                              ├── /api/* route handlers                                ├──► MongoDB Atlas (Mongoose 7)
+                              │      ├── NextAuth (JWT sessions)                       │
+                              │      ├── utils/requireAdmin  (DB re-check on admin routes)
+                              │      ├── utils/rateLimit ───────────────────────────► Upstash Redis
+                              │      └── utils/notify ──────────────────────────────► Telegram Bot API
+                              └── Cloudinary (signed uploads from the admin UI)
+```
 
 | Layer | Technology |
 | --- | --- |
-| Framework | Next.js (Pages Router) + React 18 |
+| Framework | Next.js 16 (Pages Router, Turbopack) + React 18 |
 | Styling | Tailwind CSS |
-| Database | MongoDB + Mongoose |
-| Auth | NextAuth.js v4 |
-| Images | Cloudinary |
-| Deployment | Vercel |
+| Database | MongoDB Atlas + Mongoose 7 (transactions need a replica set; Atlas always is one) |
+| Auth | NextAuth v4, JWT sessions (7 days): email + password, Google, Facebook |
+| Images | Cloudinary (admin uploads use a server-signed request) |
+| Rate limiting | Upstash Redis (`@upstash/ratelimit`, sliding window) |
+| Order alerts | Telegram Bot API |
+| Live chat | Tawk.to |
+| Hosting | Vercel |
 
-## Getting Started
+Design choices worth knowing:
 
-### Prerequisites
+- **The server is the only source of truth for money.** The browser sends product ids and quantities; prices, totals and stock are read and computed in the API.
+- **Serverless-safe.** The MongoDB connection is cached on `global` (`utils/db.js`), and rate-limit counters live in Redis, not in memory.
+- **Public pages are cacheable.** Product and search pages send `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`; APIs that return stock send `no-store`.
 
-- Node.js ^22.0.0
-- A MongoDB database (local or [MongoDB Atlas](https://cloud.mongodb.com))
-- A [Cloudinary](https://cloudinary.com) account (for product images)
+## Order-request flow
 
+Delivery is performed by independent providers (taxi, pickup...). Bazaar only connects the customer with them, so **the delivery price is not known when the request is sent**.
 
-### Environment Variables
-
-Create a `.env` file in the project root:
-
-```env
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/bazaar
-NEXTAUTH_URL=http://localhost:3000
-NEXTAUTH_SECRET=<generate with: openssl rand -base64 32>
-CLOUDINARY_CLOUD_NAME=<your-cloud-name>
-CLOUDINARY_API_KEY=<your-api-key>
-CLOUDINARY_API_SECRET=<your-api-secret>
-TAWK_PROPERTY_ID=<your-tawkto-property-id>
-TAWK_WIDGET_ID=<your-tawkto-widget-id>
+```
+pending ──► quoted ──► confirmed ──► dispatched ──► delivered
+   │           │            │             │
+   └───────────┴────────────┴─────────────┴──► cancelled
 ```
 
-### Run Locally
+`pending` is created when the customer sends the request (stock is reserved). The shop then checks the goods, picks a delivery provider and moves the order to `quoted` with a delivery price; the customer accepts (`confirmed`) or cancels. A quoted order can be re-quoted if the fee changes.
+
+| Status | Meaning | Who moves it |
+| --- | --- | --- |
+| `pending` | Request received, stock reserved, shop is checking the goods | created by the customer |
+| `quoted` | Shop told the customer the delivery price | admin |
+| `confirmed` | Customer agreed to the price | customer (`accept`) or admin |
+| `dispatched` | Handed to the delivery provider | admin |
+| `delivered` | Paid in cash on delivery | admin |
+| `cancelled` | Stopped by either side; reserved stock is returned | customer (while `pending`/`quoted`) or admin |
+
+Rules enforced on the server:
+
+- Stock is reserved with an atomic `findOneAndUpdate({ _id, countInStock: { $gte: qty } }, { $inc: { countInStock: -qty } })` inside a transaction, so two customers can never buy the last item.
+- An **idempotency key** (unique per user) makes a double-click or retry create one order.
+- At most **3 open orders per phone number**, 20 lines per order, quantity 1-10 per line.
+- Status changes follow a transition table; the update filter includes the status that was read, so two admins clicking at once cannot both succeed.
+- A new request, an accepted quote and a cancellation each send a Telegram message to the shop's chat ids.
+
+## Data models
+
+**User** (`models/User.js`)
+
+| Field | Notes |
+| --- | --- |
+| `name` | trimmed, max 80 |
+| `email` | unique, stored lowercase, max 254 |
+| `password` | bcrypt hash (social accounts get a random unusable password) |
+| `isAdmin` | boolean, default `false`, never accepted from a request body |
+
+**Product** (`models/Product.js`)
+
+| Field | Notes |
+| --- | --- |
+| `name`, `slug` (unique), `category`, `brand`, `description`, `location?` | |
+| `image` | array of URLs |
+| `price` | `Number`, ETB, `min: 0` |
+| `countInStock` | `Number`, `min: 0` |
+| Indexes | `{category, createdAt}`, `{brand}`, `{price}`, `{createdAt}` |
+
+**Order** (`models/Order.js`)
+
+| Field | Notes |
+| --- | --- |
+| `user` | ref User |
+| `items[]` | snapshot of `product`, `name`, `slug`, `image`, `price`, `quantity` |
+| `customer` | `name`, `phone` (normalized `+2519...` / `+2517...`), optional `city`, `address`, `note` |
+| `itemsPrice`, `shippingPrice` (`null` until quoted), `totalPrice` | ETB |
+| `deliveryProvider`, `adminNote`, `quotedAt` | filled when the shop quotes |
+| `status` | `pending → quoted → confirmed → dispatched → delivered`, or `cancelled` |
+| `idempotencyKey` | unique per user |
+| Indexes | `{user, idempotencyKey}` unique, `{user, createdAt}`, `{customer.phone, status}`, `{status, createdAt}` |
+
+## API reference
+
+Auth column: **public** = no sign-in, **user** = signed-in customer, **admin** = signed in *and* `isAdmin` re-checked in the database on every call.
+
+| Endpoint | Method | Auth | Purpose |
+| --- | --- | --- | --- |
+| `/api/auth/signup` | POST | public | Create an account (rate limited) |
+| `/api/auth/[...nextauth]` | GET/POST | public | NextAuth: login, session, OAuth callbacks |
+| `/api/auth/update` | PUT | user | Change name; email/password also need the current password |
+| `/api/products/[id]` | GET | public | Current `name, slug, price, countInStock, image` of one product (`no-store`) |
+| `/api/orders` | POST | user | Create an order request |
+| `/api/orders/mine` | GET | user | The signed-in customer's orders |
+| `/api/orders/[id]` | PUT | user | Customer action: `accept` a quote or `cancel` |
+| `/api/admin/orders` | GET | admin | Order list with per-status counts, paginated |
+| `/api/admin/orders/[id]` | GET/PUT | admin | Read an order; quote, confirm, dispatch, deliver, cancel |
+| `/api/admin/products` | GET/POST | admin | List / create products |
+| `/api/admin/products/[id]` | GET/PUT/DELETE | admin | Read, validated update, delete |
+| `/api/admin/users` | GET | admin | List users |
+| `/api/admin/users/[id]` | DELETE | admin | Delete a user (not yourself) |
+| `/api/admin/summary` | GET | admin | Dashboard totals |
+| `/api/admin/cloudinary-sign` | POST | admin | Signature for a direct Cloudinary upload |
+
+Every handler rejects methods it does not serve (405) and returns JSON errors (`{ "message": "..." }`).
+
+## Security
+
+### Authentication and sessions
+
+- Passwords: bcrypt (async, cost 10), 8-72 bytes (bcrypt ignores everything after 72). Older accounts with 6-7 character passwords can still sign in; the minimum applies to new passwords.
+- Sessions: JWT, 7 days. `isAdmin` in the token is only a UI hint; **every admin API calls `utils/requireAdmin`**, which loads the user from MongoDB and checks `isAdmin === true`, so a demoted or deleted admin loses access immediately.
+- Email is stored lowercase; login finds older mixed-case accounts through a case-insensitive collation fallback.
+- Login with an unknown email runs a dummy bcrypt compare so response time does not reveal which emails exist.
+- Google sign-in requires `email_verified === true`; Facebook requires an email. Without this anyone could claim an address that is not theirs.
+- Profile update: changing the email or password requires the **current password**; Google/Facebook accounts can only change their name.
+- `login?redirect=` only accepts same-site paths (`/cart`, never `https://...` or `//host`), which closes the open-redirect hole.
+
+### Rate limits
+
+All limits are shared across serverless instances through Upstash Redis. Limits are deliberately generous because many Ethiopian mobile customers share one carrier IP (CGNAT). If Redis is unreachable the limiter **fails open** (logs the error and allows the request), so an Upstash outage never blocks customers.
+
+| Bucket | Applies to | Limit |
+| --- | --- | --- |
+| `signup` | `/api/auth/signup`, per IP | 10 / hour |
+| `login-acct` | credentials login, per IP + email | 8 / 15 min |
+| `login-ip` | credentials login, per IP | 100 / 15 min |
+| `profile` | `/api/auth/update`, per user | 10 / hour |
+| `order-ip` | `POST /api/orders`, per IP | 20 / hour |
+| `order-user` | `POST /api/orders`, per account | 5 / hour |
+| `order-self` | `PUT /api/orders/[id]`, per IP | 30 / hour |
+
+Plus a cap of 3 open orders per phone number. Without the Upstash variables the limiter falls back to per-instance memory, which is fine for local development but only best-effort on Vercel.
+
+### HTTP and input hardening
+
+- `next.config.js` sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `Strict-Transport-Security` (1 year, without `includeSubDomains`).
+- User input is validated and length-limited on the server; search input is escaped before it reaches a regular expression; Telegram messages escape HTML.
+- Admin product updates validate ObjectId, price/stock numbers, slug characters and image URLs (`https://` or site paths only).
+- The public product API returns five fields instead of the full document.
+- `.env` files are git-ignored; only `.env.example` (names, no values) is committed. Never put a secret behind a `NEXT_PUBLIC_` name.
+
+### Not done yet
+
+See [Known limitations](#known-limitations-and-roadmap): no email verification or password reset, and no Content-Security-Policy header.
+
+## Environment variables
+
+Copy `.env.example` to `.env` for local work and add the same names in Vercel (Settings → Environment Variables).
+
+| Variable | Required | Secret | Purpose |
+| --- | --- | --- | --- |
+| `MONGODB_URI` | yes | yes | MongoDB Atlas connection string |
+| `NEXTAUTH_URL` | yes | no | Site address (`http://localhost:3000` locally) |
+| `NEXTAUTH_SECRET` | yes | yes | Signs session tokens (`openssl rand -base64 32`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google login | secret | OAuth credentials |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | for One Tap | no | Same client id, used in the browser |
+| `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` | for Facebook login | secret | OAuth credentials |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY` | for uploads | no | Cloudinary public values |
+| `CLOUDINARY_SECRET` | for uploads | yes | Signs upload requests |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | production | token is secret | Rate limiting (use the read-write token) |
+| `TELEGRAM_BOT_TOKEN` | for alerts | yes | Bot from @BotFather |
+| `TELEGRAM_CHAT_IDS` | for alerts | no | Comma-separated chat ids that receive alerts |
+| `NEXT_PUBLIC_TAWKTO_PROPERTY_ID`, `NEXT_PUBLIC_TAWKTO_WIDGET_ID` | for chat | no | Tawk.to ids |
+| `NEXT_PUBLIC_SITE_URL` / `SITE_URL` | optional | no | Public address, default `https://www.bazaar.et` (`utils/site.js`, sitemap) |
+
+## Local setup
+
+Prerequisites: Node.js 22, a MongoDB Atlas cluster, a Cloudinary account.
 
 ```bash
-npm run dev
+git clone https://github.com/Dawit-Gm/Bazaar.git
+cd Bazaar
+npm install
+cp .env.example .env        # then fill in the values
+npm run dev                 # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+- Orders use MongoDB **transactions**, so use Atlas (or a local replica set). A plain standalone `mongod` will fail on checkout.
+- **First admin:** register a normal account on `/register`, then set `isAdmin: true` on that user in the Atlas console. There is no code path that creates admins.
+- **Local Redis is optional:** without the Upstash variables, rate limits use in-process memory.
+- Quick check of the order flow: add an item to the cart, send a request, then open `/admin/orders` as the admin.
 
-To create the first admin account: register a normal user on `/register`, then set `isAdmin: true` on that user directly in the MongoDB Atlas console.
+## Data migrations
+
+Run these once in `mongosh` / the Atlas shell **before deploying the code that needs them**.
+
+**1. Product price: string → number** (needed by `models/Product.js` and the order API)
+
+```javascript
+db.products.find({ price: { $type: "string" } }).forEach(p => {
+  const n = Number(String(p.price).replace(/[^0-9.]/g, ""));
+  if (!Number.isFinite(n)) { print("BAD PRICE", p._id, p.price); return; }
+  db.products.updateOne({ _id: p._id }, { $set: { price: n } });
+});
+db.products.countDocuments({ price: { $type: "string" } }); // must be 0
+```
+
+**2. User email: lowercase** (needed by `models/User.js`)
+
+```javascript
+// a) any mixed-case emails?
+db.users.find({ email: /[A-Z]/ }, { email: 1 });
+// b) would lowercasing create duplicates? this must return nothing
+db.users.aggregate([
+  { $group: { _id: { $toLower: "$email" }, n: { $sum: 1 }, ids: { $push: "$_id" } } },
+  { $match: { n: { $gt: 1 } } }
+]);
+// c) if b) is empty, lowercase them all
+db.users.updateMany({}, [{ $set: { email: { $toLower: "$email" } } }]);
+```
+
+If step b) returns rows, resolve those duplicate accounts by hand first.
+
+## External services
+
+**Upstash Redis (rate limiting).** Create a free database, then copy the REST URL and the **read-write** token (untick "Read-Only Token") into the two `UPSTASH_*` variables, locally and on Vercel. Test: sign up 11 times from one IP within an hour, the 11th gets HTTP 429.
+
+**Telegram alerts.** Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Each person who should receive alerts opens the bot and presses **Start**; collect their numeric chat ids (for example by calling `getUpdates` once) and list them in `TELEGRAM_CHAT_IDS`, comma separated. The alert account can be different from the shop's public phone number. `utils/notify.js` never throws and gives up after 4 seconds, so Telegram problems cannot break an order. If the token ever leaks, revoke it with `/revoke` in BotFather.
+
+**Tawk.to.** Tawk.to has no documented way for a website to trigger an owner alert, so order alerts use Telegram. Install the Tawk.to mobile app for chat notifications.
+
+**Cloudinary.** The admin form asks `/api/admin/cloudinary-sign` for a signature, then uploads directly to Cloudinary.
+
+## Deployment
+
+Vercel deploys from GitHub on every push to `main`.
+
+1. Add every variable from the table above in Vercel → Settings → Environment Variables.
+2. Set `NEXTAUTH_URL=https://www.bazaar.et`.
+3. Make sure the apex domain redirects to `www` (Vercel → Domains). Every canonical URL, sitemap entry and Telegram link uses `https://www.bazaar.et`.
+4. Run the [data migrations](#data-migrations) before the first deploy that needs them.
+5. After deploying, check `/api/seed` returns 404, `/login?redirect=https://example.com` stays on the site, and a non-admin account gets 403 from `/api/admin/orders`.
+
+## SEO
+
+- `DefaultSeo` (next-seo) on the home, about, service, search and product pages. Pages without it get a `<title>` from `Layout`'s `title` prop; admin and account routes are `noindex`.
+- Product pages: server-rendered, real 404 for unknown slugs, canonical URL, `Product` JSON-LD.
+- `next-sitemap` runs after each build (`postbuild`), adds every product URL from MongoDB, excludes `/admin`, `/api`, `/cart`, `/profile`, `/orders`, `/login`, `/register`, and writes `robots.txt` with matching `Disallow` rules.
+
+## Project structure
+
+```
+components/   Layout (header, SEO title, menu), ProductItem, LoginModal, TawkTo, RememberSocialUser
+models/       User, Product, Order (Mongoose)
+pages/
+  index, search, product/[slug], cart, orders, profile, login, register, about, contact, service
+  admin/      dashboard, products, product/[id], orders, users
+  api/
+    auth/     [...nextauth], signup, update
+    orders/   index (create), mine, [id] (customer actions)
+    products/ [id]
+    admin/    orders, products, users, summary, cloudinary-sign
+utils/
+  db.js           cached Mongoose connection
+  requireAdmin.js DB-backed admin check
+  rateLimit.js    Upstash limiter (fail-open) + memory fallback
+  notify.js       Telegram alerts
+  Store.js        cart state (localStorage)
+  site.js         SITE_URL
+  error.js        error message helper
+next.config.js    security headers
+next-sitemap.config.js
+```
 
 ## Scripts
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start development server |
-| `npm run build` | Production build |
-| `npm run start` | Start production server (after build) |
-| `npm run lint` | Run ESLint |
-| `npm run sitemap` | Regenerate sitemap |
+| `npm run dev` | Development server |
+| `npm run build` | Production build (runs `postbuild` → sitemap and robots.txt) |
+| `npm run start` | Start the production build |
+| `npm run sitemap` | Regenerate sitemap and robots.txt by hand |
+| `npm run lint` | ESLint (see roadmap: needs an ESLint 9 setup) |
 
-## Deployment
+## Known limitations and roadmap
 
-The site deploys automatically on **Vercel** via GitHub integration. Set the environment variables above in the Vercel project settings.
+**Security**
 
-## Project Structure
+- **No email verification or password reset.** Someone can register an email address they do not own before the real owner does. Next step: verification email (Resend/Brevo) and a reset-password flow.
+- **No Content-Security-Policy header yet.** Needs an allow-list for Google Identity, Facebook, Tawk.to and Cloudinary; roll it out first as `Content-Security-Policy-Report-Only`.
+- **Mongoose 7 pulls in an old `mongodb` driver** that `npm audit` flags. The fix is Mongoose 9 (breaking changes), to be done on a separate branch with the order transactions re-tested. Remaining dev-tooling advisories are build-time only. Do not run `npm audit fix --force`.
 
-```javascript
-components/    Layout, header, product cards, chat widget
-pages/         Routes (home, search, cart, admin, auth)
-pages/api/     API routes (auth, products, admin)
-models/        Mongoose schemas (Product, User)
-utils/         DB connection, global store, helpers
-public/        Static assets, sitemap, robots.txt
-```
+**Product**
 
-## Security Notes
+- Reserved stock for `pending` orders is only released when the order is cancelled. An automatic expiry for unconfirmed requests would stop abandoned requests from holding stock.
+- `TawkTo` is mounted in both `_app.js` and `Layout.js`; keep only one.
+- Only cash on delivery is supported.
 
-- Admin credentials are never committed to this repository
-- No database seeding endpoint is exposed in production
-- Report vulnerabilities via the contact page on the live site
+**Tooling**
 
-## License & Contact
-
-© 2026 Bazaar. All rights reserved.
-Contact: via [bazaar.et/contact](https://www.bazaar.et/contact)
+- `next lint` was removed in Next 16: switch the `lint` script to the ESLint CLI with a flat config (ESLint 9).
+- Unused dependencies to remove: `@fortawesome/fontawesome-svg-core`, `@fortawesome/free-solid-svg-icons`, `@fortawesome/react-fontawesome`, `@headlessui/react`, `@paypal/react-paypal-js`, `react-chartjs-2`, `react-grid-layout`.
+- React 18 → 19 upgrade once the remaining dependencies support it.
