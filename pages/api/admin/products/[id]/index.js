@@ -22,10 +22,14 @@ function parseImages(input) {
   return ok ? images : null;
 }
 
-function validate(body) {
+// `currentSlug` is the slug already stored. Existing slugs (some contain spaces and capital
+// letters, e.g. "Artisan Beaded Serving Tray") are public URLs that Google has indexed, so a slug
+// that was NOT edited is kept exactly as it is; only a NEW slug is tidied (lowercase, hyphens).
+function validate(body, currentSlug) {
   const b = body ?? {};
   const name = str(b.name, 200);
-  const slug = str(b.slug, 200).toLowerCase().replace(/\s+/g, '-');
+  const rawSlug = str(b.slug, 200);
+  const slug = rawSlug === currentSlug ? rawSlug : rawSlug.toLowerCase().replace(/\s+/g, '-');
   const category = str(b.category, 100);
   const brand = str(b.brand, 100);
   const location = str(b.location, 200);
@@ -65,11 +69,11 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'PUT') {
-    const { data, error } = validate(req.body);
-    if (error) return res.status(422).json({ message: error });
-
     const product = await Product.findById(id);
     if (!product) return res.status(404).json({ message: 'Product not found' });
+
+    const { data, error } = validate(req.body, product.slug);
+    if (error) return res.status(422).json({ message: error });
 
     Object.assign(product, data);
     try {
