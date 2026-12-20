@@ -1,12 +1,13 @@
 // Destination in: pages/login.js  (replaces the whole file)
 import Link from 'next/link';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { signIn, useSession } from 'next-auth/react';
 import { useForm } from 'react-hook-form';
 import Layout from '../components/Layout';
 import { getError } from '../utils/error';
 import { toast } from 'react-toastify';
 import { useRouter } from 'next/router';
+import axios from 'axios';
 
 export default function LoginScreen() {
   const { data: session } = useSession();
@@ -28,14 +29,28 @@ export default function LoginScreen() {
     register,
     formState: { errors },
   } = useForm();
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const resendConfirmation = async () => {
+    try {
+      const { data } = await axios.post('/api/auth/resend', { email: unverifiedEmail });
+      toast.success(data.message);
+    } catch (err) {
+      toast.error(getError(err));
+    }
+  };
+
   const submitHandler = async ({ email, password }) => {
+    setUnverifiedEmail('');
     try {
       const result = await signIn('credentials', {
         redirect: false,
         email,
         password,
       });
-      if (result.error) {
+      if (result.error === 'EmailNotVerified') {
+        setUnverifiedEmail(email);
+        toast.error('Please confirm your email first. We sent you a link when you registered.');
+      } else if (result.error) {
         toast.error(result.error);
       }
     } catch (err) {
@@ -124,8 +139,23 @@ export default function LoginScreen() {
             )}
           </div>
 
+          {unverifiedEmail && (
+            <div className="mb-4 rounded border border-yellow-300 bg-yellow-50 p-3 text-sm">
+              Your email is not confirmed yet. Open the link we sent to <b>{unverifiedEmail}</b> (check spam too).{' '}
+              <button type="button" className="text-green-700 underline" onClick={resendConfirmation}>
+                Resend confirmation email
+              </button>
+            </div>
+          )}
+
           <div className="mb-4">
             <button className="primary-button">LogIn</button>
+          </div>
+
+          <div className="mb-4">
+            <Link href="/forgot-password" className="text-green-700 underline">
+              Forgot your password?
+            </Link>
           </div>
 
           <div className="mb-4">

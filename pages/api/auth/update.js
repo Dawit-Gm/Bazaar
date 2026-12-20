@@ -1,4 +1,4 @@
-// Destination in your repo: pages/api/auth/update.js  (replaces the whole file)
+// Destination in: pages/api/auth/update.js  (replaces the whole file)
 //
 // Profile update. Changing the email or the password needs the CURRENT password, so a
 // stolen or left-open session cannot take over the account. Accounts created through Google
@@ -8,6 +8,8 @@ import { getToken } from 'next-auth/jwt';
 import User from '../../../models/User';
 import db from '../../../utils/db';
 import { rateLimit } from '../../../utils/rateLimit';
+import { issueToken } from '../../../utils/tokens';
+import { sendEmail, verifyEmailMessage } from '../../../utils/email';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -61,6 +63,8 @@ export default async function handler(req, res) {
 
   user.name = name;
   user.email = email; // also tidies older accounts that were saved with capital letters
+  // A new address has not been proven yet: it must be confirmed again (the current login stays valid)
+  if (emailChanged) user.emailVerified = null;
   if (newPassword) user.password = await bcryptjs.hash(newPassword, 10);
 
   try {
@@ -70,5 +74,11 @@ export default async function handler(req, res) {
     console.error('profile update failed', err);
     return res.status(500).json({ message: 'Could not update your profile.' });
   }
-  return res.json({ message: 'User updated' });
+
+  let verificationSent = false;
+  if (emailChanged) {
+    const verifyToken = await issueToken(user._id, 'verify');
+    verificationSent = await sendEmail({ to: user.email, ...verifyEmailMessage(user.name, verifyToken) });
+  }
+  return res.json({ message: 'User updated', emailChanged, verificationSent });
 }

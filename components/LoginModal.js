@@ -62,7 +62,9 @@ export default function LoginModal({ isOpen, onClose }) {
         password,
       });
 
-      if (result.error) {
+      if (result.error === 'EmailNotVerified') {
+        toast.error('Please confirm your email first: open the link we sent you when you registered.');
+      } else if (result.error) {
         toast.error(result.error);
       } else {
         toast.success('Logged in successfully!');

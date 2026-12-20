@@ -3,6 +3,8 @@ import bcryptjs from 'bcryptjs';
 import User from '../../../models/User';
 import db from '../../../utils/db';
 import { rateLimit } from '../../../utils/rateLimit';
+import { issueToken } from '../../../utils/tokens';
+import { sendEmail, verifyEmailMessage } from '../../../utils/email';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_PASSWORD = 8;
@@ -41,10 +43,26 @@ export default async function handler(req, res) {
       email: cleanEmail,
       password: await bcryptjs.hash(password, 10), // async: does not block the server
       isAdmin: false, // never taken from the request
+      emailVerified: null, // must click the link in the email before logging in
     });
-    return res.status(201).json({ message: 'Created user!', _id: user._id, name: user.name, email: user.email });
+
+    // If the email can't be sent the account still exists; the page offers "send again"
+    const token = await issueToken(user._id, 'verify');
+    const emailSent = await sendEmail({ to: user.email, ...verifyEmailMessage(user.name, token) });
+
+    return res.status(201).json({
+      message: 'Created user!',
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      needsVerification: true,
+      emailSent,
+    });
   } catch (err) {
-    if (err?.code === 11000) return res.status(409).json({ message: 'User exists already!' });
+    if (err?.code === 11000) return res.status(409).json({
+        message:
+          'An account with this email already exists. If you never confirmed it, use "Resend confirmation email" on the login page, or "Forgot password".',
+      });
     console.error('signup failed', err);
     return res.status(500).json({ message: 'Could not create your account. Please try again.' });
   }

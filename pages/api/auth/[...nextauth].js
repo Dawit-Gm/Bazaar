@@ -1,4 +1,4 @@
-// Destination in your repo: pages/api/auth/[...nextauth].js  (replaces the whole file)
+// Destination in: pages/api/auth/[...nextauth].js  (replaces the whole file)
 import bcryptjs from 'bcryptjs';
 import crypto from 'crypto';
 import NextAuth from 'next-auth';
@@ -56,11 +56,21 @@ export default NextAuth({
               email,
               password: crypto.randomBytes(32).toString('hex'), // random: social users sign in via the provider
               isAdmin: false,
+              emailVerified: new Date(), // Google / Facebook already confirmed this address
             });
           } catch (err) {
             if (err?.code !== 11000) throw err;
             dbUser = await findByEmail(email); // two first sign-ins at the same moment
           }
+        }
+
+        // An email+password account for this address that was never confirmed may have been
+        // created by someone else. The provider just proved this person owns the address,
+        // so confirm it and replace the password: whoever registered first is locked out.
+        if (dbUser.emailVerified === null) {
+          dbUser.emailVerified = new Date();
+          dbUser.password = crypto.randomBytes(32).toString('hex');
+          await dbUser.save();
         }
 
         token._id = dbUser._id.toString();
@@ -128,6 +138,8 @@ export default NextAuth({
         const user = await findByEmail(email);
         const passwordOk = await bcryptjs.compare(password, user ? user.password : DUMMY_HASH);
         if (user && passwordOk) {
+          // Checked AFTER the password, so strangers can't use this to probe which emails exist
+          if (user.emailVerified === null) throw new Error('EmailNotVerified');
           return {
             _id: user._id.toString(),
             name: user.name,

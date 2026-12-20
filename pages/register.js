@@ -1,7 +1,7 @@
 // Destination in: pages/register.js  (replaces the whole file)
 import Link from 'next/link';
-import React, { useEffect } from 'react';
-import { signIn, useSession } from 'next-auth/react';
+import React, { useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { useForm } from 'react-hook-form';
 import Layout from '../components/Layout';
 import { getError } from '../utils/error';
@@ -30,26 +30,57 @@ export default function LoginScreen() {
     getValues,
     formState: { errors },
   } = useForm();
+  // After signing up the customer must confirm the email, so we do NOT log in here
+  const [sent, setSent] = useState(null); // { email, emailSent }
   const submitHandler = async ({ name, email, password }) => {
     try {
-      await axios.post('/api/auth/signup', {
+      const { data } = await axios.post('/api/auth/signup', {
         name,
         email,
         password,
       });
-
-      const result = await signIn('credentials', {
-        redirect: false,
-        email,
-        password,
-      });
-      if (result.error) {
-        toast.error(result.error);
-      }
+      setSent({ email, emailSent: data.emailSent !== false });
     } catch (err) {
       toast.error(getError(err));
     }
   };
+
+  const resend = async () => {
+    try {
+      const { data } = await axios.post('/api/auth/resend', { email: sent.email });
+      toast.success(data.message);
+    } catch (err) {
+      toast.error(getError(err));
+    }
+  };
+
+  if (sent) {
+    return (
+      <Layout title="Check your email">
+        <div className="mx-auto max-w-screen-md text-center">
+          <h1 className="mb-4 text-xl">Check your email</h1>
+          <p className="mb-4">
+            {sent.emailSent ? (
+              <>
+                We sent a confirmation link to <b>{sent.email}</b>. Open it to activate your account, then log in.
+                Please check your spam folder too.
+              </>
+            ) : (
+              <>Your account was created, but we could not send the email to <b>{sent.email}</b>. Please try again below.</>
+            )}
+          </p>
+          <button type="button" className="text-green-700 underline" onClick={resend}>
+            Send the email again
+          </button>
+          <div className="mt-6">
+            <Link href={`/login?redirect=${encodeURIComponent(redirect)}`} className="primary-button inline-block">
+              Go to login
+            </Link>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
   return (
     <Layout title="Create Account">
       <form

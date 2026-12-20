@@ -125,9 +125,9 @@ export default function Layout({ children, title }) {
                   onClick={()=>setOpen(false)}
                   className="p-0.5 cursor-pointer rounded hover:bg-gray-200"
                   key={item.label}>
-                  <a href={item.href}>
+                  <Link href={item.href}>
                     {item.label} 
-                  </a>
+                  </Link>
                 </li>               
                  ))}                
               </ul>

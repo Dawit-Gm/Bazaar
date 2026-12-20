@@ -11,7 +11,10 @@ const SITE_URL = (process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || 'h
 );
 
 // Pages that must not appear in Google
-const PRIVATE = ['/admin', '/admin/*', '/api/*', '/cart', '/profile', '/orders', '/login', '/register', '/404'];
+const PRIVATE = [
+  '/admin', '/admin/*', '/api/*', '/cart', '/profile', '/orders', '/login', '/register',
+  '/verify-email', '/forgot-password', '/reset-password', '/404',
+];
 
 /** @type {import('next-sitemap').IConfig} */
 module.exports = {
@@ -25,7 +28,10 @@ module.exports = {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin', '/api/', '/cart', '/profile', '/orders', '/login', '/register'],
+        disallow: [
+          '/admin', '/api/', '/cart', '/profile', '/orders', '/login', '/register',
+          '/verify-email', '/forgot-password', '/reset-password',
+        ],
       },
     ],
   },

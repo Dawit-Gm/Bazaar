@@ -40,7 +40,7 @@ export default function ProfileScreen() {
   const submitHandler = async ({ name, email, currentPassword, password }) => {
     setSaving(true);
     try {
-      await axios.put('/api/auth/update', {
+      const { data } = await axios.put('/api/auth/update', {
         name,
         email,
         currentPassword: currentPassword || undefined,
@@ -49,7 +49,16 @@ export default function ProfileScreen() {
       // Refresh the signed-in session from the database (no need to sign in again)
       await update();
       reset({ name, email, currentPassword: '', password: '', confirmPassword: '' });
-      toast.success('Profile updated successfully');
+      if (data.emailChanged) {
+        toast.success(
+          data.verificationSent
+            ? 'Profile updated. We sent a confirmation link to your new email: confirm it before you log in again.'
+            : 'Profile updated, but we could not send the confirmation email to your new address.',
+          { autoClose: 10000 }
+        );
+      } else {
+        toast.success('Profile updated successfully');
+      }
     } catch (err) {
       toast.error(getError(err));
     } finally {

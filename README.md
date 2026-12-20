@@ -121,7 +121,11 @@ Auth column: **public** = no sign-in, **user** = signed-in customer, **admin** =
 
 | Endpoint | Method | Auth | Purpose |
 | --- | --- | --- | --- |
-| `/api/auth/signup` | POST | public | Create an account (rate limited) |
+| `/api/auth/signup` | POST | public | Create an account and email a confirmation link (rate limited) |
+| `/api/auth/verify` | POST | public | Confirm an email address with the one-time token |
+| `/api/auth/resend` | POST | public | Send the confirmation email again (generic answer) |
+| `/api/auth/forgot` | POST | public | Email a password-reset link (generic answer) |
+| `/api/auth/reset` | POST | public | Set a new password with the one-time token |
 | `/api/auth/[...nextauth]` | GET/POST | public | NextAuth: login, session, OAuth callbacks |
 | `/api/auth/update` | PUT | user | Change name; email/password also need the current password |
 | `/api/products/[id]` | GET | public | Current `name, slug, price, countInStock, image` of one product (`no-store`) |
@@ -148,6 +152,8 @@ Every handler rejects methods it does not serve (405) and returns JSON errors (`
 - Email is stored lowercase; login finds older mixed-case accounts through a case-insensitive collation fallback.
 - Login with an unknown email runs a dummy bcrypt compare so response time does not reveal which emails exist.
 - Google sign-in requires `email_verified === true`; Facebook requires an email. Without this anyone could claim an address that is not theirs.
+- **Email confirmation.** New email+password accounts are stored with `emailVerified: null` and cannot log in until the link in the confirmation email is used. Accounts created before this existed have no `emailVerified` field and are treated as confirmed. Google/Facebook accounts are confirmed on creation. If someone signs in with Google using an address that already has an *unconfirmed* password account, the account is confirmed and its password replaced, which locks out whoever registered it first.
+- **One-time links** (`models/Token.js`, `utils/tokens.js`): 32 random bytes, only the SHA-256 hash is stored, single use (deleting the row is the claim), expiry 24 h (confirm) / 1 h (reset), automatic cleanup by a MongoDB TTL index. `forgot` and `resend` always give the same answer, so they don't reveal which emails exist. Links use `SITE_URL`, never the request's Host header.
 - Profile update: changing the email or password requires the **current password**; Google/Facebook accounts can only change their name.
 - `login?redirect=` only accepts same-site paths (`/cart`, never `https://...` or `//host`), which closes the open-redirect hole.
 
@@ -161,6 +167,9 @@ All limits are shared across serverless instances through Upstash Redis. Limits 
 | `login-acct` | credentials login, per IP + email | 8 / 15 min |
 | `login-ip` | credentials login, per IP | 100 / 15 min |
 | `profile` | `/api/auth/update`, per user | 10 / hour |
+| `verify`, `reset` | one-time-link endpoints, per IP | 30 / hour, 20 / hour |
+| `verify-resend`, `forgot` | email-sending endpoints, per IP | 10 / hour each |
+| `verify-resend-email`, `forgot-email` | per target address | 3 / hour each |
 | `order-ip` | `POST /api/orders`, per IP | 20 / hour |
 | `order-user` | `POST /api/orders`, per account | 5 / hour |
 | `order-self` | `PUT /api/orders/[id]`, per IP | 30 / hour |
@@ -177,7 +186,7 @@ Plus a cap of 3 open orders per phone number. Without the Upstash variables the 
 
 ### Not done yet
 
-See [Known limitations](#known-limitations-and-roadmap): no email verification or password reset, and no Content-Security-Policy header.
+See [Known limitations](#known-limitations-and-roadmap): no Content-Security-Policy header, and sessions can't be revoked after a password reset.
 
 ## Environment variables
 
@@ -196,6 +205,7 @@ Copy `.env.example` to `.env` for local work and add the same names in Vercel (S
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | production | token is secret | Rate limiting (use the read-write token) |
 | `TELEGRAM_BOT_TOKEN` | for alerts | yes | Bot from @BotFather |
 | `TELEGRAM_CHAT_IDS` | for alerts | no | Comma-separated chat ids that receive alerts |
+| `EMAIL_API_KEY`, `EMAIL_FROM` | for sign-up email | key is secret | Transactional email (Resend API in `utils/email.js`; the sending domain must be verified with the provider) |
 | `NEXT_PUBLIC_TAWKTO_PROPERTY_ID`, `NEXT_PUBLIC_TAWKTO_WIDGET_ID` | for chat | no | Tawk.to ids |
 | `NEXT_PUBLIC_SITE_URL` / `SITE_URL` | optional | no | Public address, default `https://www.bazaar.et` (`utils/site.js`, sitemap) |
 
@@ -253,6 +263,8 @@ If step b) returns rows, resolve those duplicate accounts by hand first.
 
 **Telegram alerts.** Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Each person who should receive alerts opens the bot and presses **Start**; collect their numeric chat ids (for example by calling `getUpdates` once) and list them in `TELEGRAM_CHAT_IDS`, comma separated. The alert account can be different from the shop's public phone number. `utils/notify.js` never throws and gives up after 4 seconds, so Telegram problems cannot break an order. If the token ever leaks, revoke it with `/revoke` in BotFather.
 
+**Email (confirm and reset links).** Create an account with an email provider (the code uses the Resend API, `utils/email.js`), add your domain `bazaar.et`, and create the DNS records (SPF/DKIM) the provider shows you at your domain registrar. Wait until the provider says the domain is verified, then set `EMAIL_API_KEY` and `EMAIL_FROM` (for example `Bazaar <no-reply@bazaar.et>`). Locally, leave `EMAIL_API_KEY` empty: the email text and its link are printed in the terminal, and `NEXT_PUBLIC_SITE_URL=http://localhost:3000` makes that link open your local site. To switch provider, only the `fetch` call in `sendEmail()` changes.
+
 **Tawk.to.** Tawk.to has no documented way for a website to trigger an owner alert, so order alerts use Telegram. Install the Tawk.to mobile app for chat notifications.
 
 **Cloudinary.** The admin form asks `/api/admin/cloudinary-sign` for a signature, then uploads directly to Cloudinary.
@@ -277,12 +289,13 @@ Vercel deploys from GitHub on every push to `main`.
 
 ```
 components/   Layout (header, SEO title, menu), ProductItem, LoginModal, TawkTo, RememberSocialUser
-models/       User, Product, Order (Mongoose)
+models/       User, Product, Order, Token (Mongoose)
 pages/
   index, search, product/[slug], cart, orders, profile, login, register, about, contact, service
+  verify-email, forgot-password, reset-password
   admin/      dashboard, products, product/[id], orders, users
   api/
-    auth/     [...nextauth], signup, update
+    auth/     [...nextauth], signup, update, verify, resend, forgot, reset
     orders/   index (create), mine, [id] (customer actions)
     products/ [id]
     admin/    orders, products, users, summary, cloudinary-sign
@@ -291,6 +304,8 @@ utils/
   requireAdmin.js DB-backed admin check
   rateLimit.js    Upstash limiter (fail-open) + memory fallback
   notify.js       Telegram alerts
+  email.js        Transactional email (confirm / reset links)
+  tokens.js       One-time link tokens (hashed, single use)
   Store.js        cart state (localStorage)
   site.js         SITE_URL
   error.js        error message helper
@@ -312,7 +327,8 @@ next-sitemap.config.js
 
 **Security**
 
-- **No email verification or password reset.** Someone can register an email address they do not own before the real owner does. Next step: verification email (Resend/Brevo) and a reset-password flow.
+- **Sessions are JWTs and can't be revoked.** After a password reset an already logged-in browser stays logged in until its 7 days end. A `passwordChangedAt` field compared in the `jwt` callback would fix it.
+- **Accounts created before email confirmation existed are trusted as they are.** Review the user list once for addresses you don't recognise.
 - **No Content-Security-Policy header yet.** Needs an allow-list for Google Identity, Facebook, Tawk.to and Cloudinary; roll it out first as `Content-Security-Policy-Report-Only`.
 - **Mongoose 7 pulls in an old `mongodb` driver** that `npm audit` flags. The fix is Mongoose 9 (breaking changes), to be done on a separate branch with the order transactions re-tested. Remaining dev-tooling advisories are build-time only. Do not run `npm audit fix --force`.
 
