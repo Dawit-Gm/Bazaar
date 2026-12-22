@@ -1,3 +1,4 @@
+// Destination in: pages/admin/product/[id].js
 import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -51,7 +52,7 @@ export default function AdminProductEditScreen() {
 
   const { query } = useRouter();
   const productId = query.id;
-  const [{ loading, error, loadingUpdate, /*loadingUpload*/ }, dispatch] =
+  const [{ loading, error, loadingUpdate, loadingUpload }, dispatch] =
     useReducer(reducer, {
       loading: true,
       error: '',
@@ -62,6 +63,7 @@ export default function AdminProductEditScreen() {
     handleSubmit,
     formState: { errors },
     setValue,
+    getValues,
   } = useForm();
 
   useEffect(() => {
@@ -89,30 +91,45 @@ export default function AdminProductEditScreen() {
 
   const router = useRouter();
 
-  /*const uploadHandler = async (e, imageFile = 'image') => {
-    const url = `https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/upload`;
+  // Upload a picture straight to Cloudinary (the server only signs the request) and add its
+  // link to the "Image urls" box.
+  const uploadHandler = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // lets you pick the same file again later
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      return toast.error('Please choose a JPG, PNG or WebP picture');
+    }
+    if (file.size > 5 * 1024 * 1024) return toast.error('The picture is bigger than 5 MB');
+
     try {
       dispatch({ type: 'UPLOAD_REQUEST' });
-      const {
-        data: { signature, timestamp },
-      } = await axios('/api/admin/cloudinary-sign');
+      const { data: sign } = await axios.post('/api/admin/cloudinary-sign');
 
-      const file = e.target.files[0];
-      if (!file) return;
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('signature', signature);
-      formData.append('timestamp', timestamp);
       formData.append('api_key', process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY);
+      formData.append('timestamp', sign.timestamp);
+      formData.append('signature', sign.signature);
+      formData.append('folder', sign.folder);
+      formData.append('allowed_formats', sign.allowed_formats);
+
+      const url = `https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`;
       const { data } = await axios.post(url, formData);
+
+      const current = getValues('image');
+      const list = (Array.isArray(current) ? current : String(current || '').split(','))
+        .map((u) => String(u).trim())
+        .filter(Boolean);
+      setValue('image', [...list, data.secure_url].join(','), { shouldDirty: true, shouldValidate: true });
+
       dispatch({ type: 'UPLOAD_SUCCESS' });
-      setValue(imageFile, data.secure_url);
-      toast.success('File uploaded successfully');
+      toast.success('Picture uploaded. Press Update to save the product.');
     } catch (err) {
       dispatch({ type: 'UPLOAD_FAIL', payload: getError(err) });
       toast.error(getError(err));
     }
-  };*/
+  };
 
   const submitHandler = async ({
     name,
@@ -162,6 +179,9 @@ export default function AdminProductEditScreen() {
             </li>
             <li>
               <Link href="/admin/users">Users</Link>
+            </li>
+            <li>
+              <Link href="/admin/orders">Orders</Link>
             </li>
           </ul>
         </div>
@@ -250,16 +270,17 @@ export default function AdminProductEditScreen() {
               </div>
 
 
-              {/*<div className="mb-4">
-                <label htmlFor="imageFile">Upload image</label>
+              <div className="mb-4">
+                <label htmlFor="imageFile">Upload picture (JPG, PNG or WebP, max 5 MB)</label>
                 <input
                   type="file"
+                  accept="image/jpeg,image/png,image/webp"
                   className="w-full"
                   id="imageFile"
                   onChange={uploadHandler}
                 />
                 {loadingUpload && <div>Uploading....</div>}
-               </div>*/}
+              </div>
 
 
               <div className="mb-4">

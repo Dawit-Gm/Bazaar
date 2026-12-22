@@ -1,3 +1,4 @@
+<!-- Destination in : README.md (replaces the whole file) -->
 # Bazaar
 
 **Bazaar** ([www.bazaar.et](https://www.bazaar.et)) is an Ethiopian online shop for authentic handcrafts, souvenirs and household essentials, priced in ETB with delivery in Addis Ababa. Customers send an **order request**; the shop confirms the goods, quotes the delivery price, and the order is paid in cash on delivery.
@@ -26,11 +27,12 @@ This document is for developers: architecture, data model, API, security control
 ```
 Browser ──► Vercel CDN ──► Next.js 16 (Pages Router, serverless functions)
                               ├── getServerSideProps pages  (home, search, product)  ──┐
-                              ├── /api/* route handlers                                ├──► MongoDB Atlas (Mongoose 7)
+                              ├── /api/* route handlers                                ├──► MongoDB Atlas (Mongoose 9)
                               │      ├── NextAuth (JWT sessions)                       │
                               │      ├── utils/requireAdmin  (DB re-check on admin routes)
                               │      ├── utils/rateLimit ───────────────────────────► Upstash Redis
-                              │      └── utils/notify ──────────────────────────────► Telegram Bot API
+                              │      ├── utils/notify ──────────────────────────────► Telegram Bot API
+│      └── utils/email ───────────────────────────────► Resend (confirm / reset emails)
                               └── Cloudinary (signed uploads from the admin UI)
 ```
 
@@ -38,11 +40,12 @@ Browser ──► Vercel CDN ──► Next.js 16 (Pages Router, serverless func
 | --- | --- |
 | Framework | Next.js 16 (Pages Router, Turbopack) + React 18 |
 | Styling | Tailwind CSS |
-| Database | MongoDB Atlas + Mongoose 7 (transactions need a replica set; Atlas always is one) |
+| Database | MongoDB Atlas + Mongoose 9 / MongoDB driver 7 (needs Node 20.19+; transactions need a replica set, which Atlas always is) |
 | Auth | NextAuth v4, JWT sessions (7 days): email + password, Google, Facebook |
 | Images | Cloudinary (admin uploads use a server-signed request) |
 | Rate limiting | Upstash Redis (`@upstash/ratelimit`, sliding window) |
 | Order alerts | Telegram Bot API |
+| Transactional email | Resend REST API (`utils/email.js`): account confirmation and password reset |
 | Live chat | Tawk.to |
 | Hosting | Vercel |
 
@@ -91,6 +94,9 @@ Rules enforced on the server:
 | `email` | unique, stored lowercase, max 254 |
 | `password` | bcrypt hash (social accounts get a random unusable password) |
 | `isAdmin` | boolean, default `false`, never accepted from a request body |
+| `emailVerified` | `null` = password signup not confirmed yet (cannot log in), a date = confirmed, field missing = account older than this feature (treated as confirmed). Deliberately has no schema default |
+
+**Token** (`models/Token.js`): one-time links. `user`, `type` (`verify` or `reset`), `tokenHash` (SHA-256, unique), `expiresAt` (TTL index deletes expired rows). Only one live token per user and type.
 
 **Product** (`models/Product.js`)
 
@@ -138,8 +144,8 @@ Auth column: **public** = no sign-in, **user** = signed-in customer, **admin** =
 | `/api/admin/products/[id]` | GET/PUT/DELETE | admin | Read, validated update, delete |
 | `/api/admin/users` | GET | admin | List users |
 | `/api/admin/users/[id]` | DELETE | admin | Delete a user (not yourself) |
-| `/api/admin/summary` | GET | admin | Dashboard totals |
-| `/api/admin/cloudinary-sign` | POST | admin | Signature for a direct Cloudinary upload |
+| `/api/admin/summary` | GET | admin | Dashboard totals: users, products, orders per status, sales from delivered orders |
+| `/api/admin/cloudinary-sign` | POST | admin | Signature for a direct Cloudinary upload (signed for folder `bazaar`, formats jpg/jpeg/png/webp) |
 
 Every handler rejects methods it does not serve (405) and returns JSON errors (`{ "message": "..." }`).
 
@@ -180,8 +186,9 @@ Plus a cap of 3 open orders per phone number. Without the Upstash variables the 
 
 - `next.config.js` sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and `Strict-Transport-Security` (1 year, without `includeSubDomains`).
 - User input is validated and length-limited on the server; search input is escaped before it reaches a regular expression; Telegram messages escape HTML.
-- Admin product updates validate ObjectId, price/stock numbers, slug characters and image URLs (`https://` or site paths only).
+- Admin product updates validate ObjectId, price/stock numbers, slug characters and image URLs (`https://` or site paths only). An unedited slug is kept exactly as stored, so existing product URLs never change by accident.
 - The public product API returns five fields instead of the full document.
+- Mongoose 9 queries use `returnDocument: 'after'` (the old `new: true` option is deprecated).
 - `.env` files are git-ignored; only `.env.example` (names, no values) is committed. Never put a secret behind a `NEXT_PUBLIC_` name.
 
 ### Not done yet
@@ -263,9 +270,17 @@ If step b) returns rows, resolve those duplicate accounts by hand first.
 
 **Telegram alerts.** Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Each person who should receive alerts opens the bot and presses **Start**; collect their numeric chat ids (for example by calling `getUpdates` once) and list them in `TELEGRAM_CHAT_IDS`, comma separated. The alert account can be different from the shop's public phone number. `utils/notify.js` never throws and gives up after 4 seconds, so Telegram problems cannot break an order. If the token ever leaks, revoke it with `/revoke` in BotFather.
 
-**Email (confirm and reset links).** Create an account with an email provider (the code uses the Resend API, `utils/email.js`), add your domain `bazaar.et`, and create the DNS records (SPF/DKIM) the provider shows you at your domain registrar. Wait until the provider says the domain is verified, then set `EMAIL_API_KEY` and `EMAIL_FROM` (for example `Bazaar <no-reply@bazaar.et>`). Locally, leave `EMAIL_API_KEY` empty: the email text and its link are printed in the terminal, and `NEXT_PUBLIC_SITE_URL=http://localhost:3000` makes that link open your local site. To switch provider, only the `fetch` call in `sendEmail()` changes.
+**Email (confirm and reset links).** The code calls the Resend API (`utils/email.js`: one `fetch` to `https://api.resend.com/emails`, 8 second timeout, never throws).
 
-**Tawk.to.** Tawk.to has no documented way for a website to trigger an owner alert, so order alerts use Telegram. Install the Tawk.to mobile app for chat notifications.
+1. Create a Resend account and **Domains → Add Domain**. A subdomain such as `mail.bazaar.et` keeps the main domain's reputation separate; the root domain also works.
+2. Add the DNS records Resend shows (DKIM TXT `resend._domainkey`, SPF TXT and MX on `send`) where `bazaar.et` DNS is managed. Many DNS panels want only the part before your domain (`send`, not `send.mail.bazaar.et`). If the MX priority clashes with an existing record, use another number.
+3. Click **Verify DNS Records**; it usually takes minutes, sometimes up to 72 hours.
+4. **API Keys → Create API Key**, permission **Sending access**, limited to that domain. The key is shown once.
+5. Set `EMAIL_API_KEY=<key>` and `EMAIL_FROM="Bazaar <no-reply@mail.bazaar.et>"` (the address must belong to the verified domain) locally in `.env` and in Vercel (without the quotes), then **redeploy**: Vercel applies environment changes only to new deployments.
+
+Locally, leave `EMAIL_API_KEY` empty: the email text and its link are printed in the terminal, and `NEXT_PUBLIC_SITE_URL=http://localhost:3000` makes that link open your local site. If the provider call fails the signup still succeeds and the user can use "send again". To switch provider, only the `fetch` call in `sendEmail()` changes.
+
+**Tawk.to.** The widget is mounted once, in `_app.js` (`components/TawkTo.js`) and hidden on `/admin` pages. Tawk.to has no documented way for a website to trigger an owner alert, so order alerts use Telegram. Install the Tawk.to mobile app for chat notifications.
 
 **Cloudinary.** The admin form asks `/api/admin/cloudinary-sign` for a signature, then uploads directly to Cloudinary.
 
@@ -278,12 +293,14 @@ Vercel deploys from GitHub on every push to `main`.
 3. Make sure the apex domain redirects to `www` (Vercel → Domains). Every canonical URL, sitemap entry and Telegram link uses `https://www.bazaar.et`.
 4. Run the [data migrations](#data-migrations) before the first deploy that needs them.
 5. After deploying, check `/api/seed` returns 404, `/login?redirect=https://example.com` stays on the site, and a non-admin account gets 403 from `/api/admin/orders`.
+6. Register with a real address and confirm the email arrives (check spam the first time), then test "Forgot password".
+7. The Vercel build command must stay the default `next build`, so that `postbuild` (sitemap) runs. `/service`, `/services` redirect permanently to `/about` (`next.config.js`).
 
 ## SEO
 
-- `DefaultSeo` (next-seo) on the home, about, service, search and product pages. Pages without it get a `<title>` from `Layout`'s `title` prop; admin and account routes are `noindex`.
+- `DefaultSeo` (next-seo) on the home, about, search and product pages. Pages without it get a `<title>` from `Layout`'s `title` prop; admin and account routes are `noindex`.
 - Product pages: server-rendered, real 404 for unknown slugs, canonical URL, `Product` JSON-LD.
-- `next-sitemap` runs after each build (`postbuild`), adds every product URL from MongoDB, excludes `/admin`, `/api`, `/cart`, `/profile`, `/orders`, `/login`, `/register`, and writes `robots.txt` with matching `Disallow` rules.
+- `next-sitemap` runs after each build (`postbuild`), adds every product URL from MongoDB (if the database is unreachable at build time it adds none and the build still succeeds), excludes `/admin`, `/api`, `/cart`, `/profile`, `/orders`, `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, and writes `robots.txt` with matching `Disallow` rules. The sitemap is regenerated on each deployment, so a newly added product appears after the next deploy.
 
 ## Project structure
 
@@ -291,7 +308,7 @@ Vercel deploys from GitHub on every push to `main`.
 components/   Layout (header, SEO title, menu), ProductItem, LoginModal, TawkTo, RememberSocialUser
 models/       User, Product, Order, Token (Mongoose)
 pages/
-  index, search, product/[slug], cart, orders, profile, login, register, about, contact, service
+  index, search, product/[slug], cart, orders, profile, login, register, about, contact
   verify-email, forgot-password, reset-password
   admin/      dashboard, products, product/[id], orders, users
   api/
@@ -309,7 +326,8 @@ utils/
   Store.js        cart state (localStorage)
   site.js         SITE_URL
   error.js        error message helper
-next.config.js    security headers
+next.config.js    security headers, /service redirects
+eslint.config.mjs ESLint 9 flat config (eslint-config-next)
 next-sitemap.config.js
 ```
 
@@ -321,7 +339,7 @@ next-sitemap.config.js
 | `npm run build` | Production build (runs `postbuild` → sitemap and robots.txt) |
 | `npm run start` | Start the production build |
 | `npm run sitemap` | Regenerate sitemap and robots.txt by hand |
-| `npm run lint` | ESLint (see roadmap: needs an ESLint 9 setup) |
+| `npm run lint` | ESLint 9 (`eslint .`, flat config in `eslint.config.mjs`) |
 
 ## Known limitations and roadmap
 
@@ -330,16 +348,14 @@ next-sitemap.config.js
 - **Sessions are JWTs and can't be revoked.** After a password reset an already logged-in browser stays logged in until its 7 days end. A `passwordChangedAt` field compared in the `jwt` callback would fix it.
 - **Accounts created before email confirmation existed are trusted as they are.** Review the user list once for addresses you don't recognise.
 - **No Content-Security-Policy header yet.** Needs an allow-list for Google Identity, Facebook, Tawk.to and Cloudinary; roll it out first as `Content-Security-Policy-Report-Only`.
-- **Mongoose 7 pulls in an old `mongodb` driver** that `npm audit` flags. The fix is Mongoose 9 (breaking changes), to be done on a separate branch with the order transactions re-tested. Remaining dev-tooling advisories are build-time only. Do not run `npm audit fix --force`.
+- **Dependencies:** `npm audit` is clean. Run it again after each upgrade and never use `npm audit fix --force`.
 
 **Product**
 
 - Reserved stock for `pending` orders is only released when the order is cancelled. An automatic expiry for unconfirmed requests would stop abandoned requests from holding stock.
-- `TawkTo` is mounted in both `_app.js` and `Layout.js`; keep only one.
 - Only cash on delivery is supported.
 
 **Tooling**
 
-- `next lint` was removed in Next 16: switch the `lint` script to the ESLint CLI with a flat config (ESLint 9).
-- Unused dependencies to remove: `@fortawesome/fontawesome-svg-core`, `@fortawesome/free-solid-svg-icons`, `@fortawesome/react-fontawesome`, `@headlessui/react`, `@paypal/react-paypal-js`, `react-chartjs-2`, `react-grid-layout`.
-- React 18 → 19 upgrade once the remaining dependencies support it.
+- Two React Hooks rules from `eslint-config-next@16` (`set-state-in-effect`, `refs`) are set to `warn` in `eslint.config.mjs`; new code should not trigger them.
+- React 18 → 19 upgrade (Next 16 prefers 19) once the remaining dependencies support it.

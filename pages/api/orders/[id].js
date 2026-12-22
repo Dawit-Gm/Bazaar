@@ -1,4 +1,4 @@
-// Destination in: pages/api/orders/[id].js
+// Destination in : pages/api/orders/[id].js
 //
 // What a CUSTOMER may do with their own order request:
 //   PUT { "action": "accept" }  quoted  -> confirmed   (they accept the delivery price)
@@ -49,7 +49,7 @@ export default async function handler(req, res) {
       const order = await Order.findOneAndUpdate(
         { _id: id, user: token._id, status: 'quoted', shippingPrice: { $ne: null } },
         { $set: { status: 'confirmed' } },
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!order) throw fail(409, CHANGED);
       await notifyOrderEvent(order, '✅ Customer ACCEPTED the price:');
@@ -64,7 +64,7 @@ export default async function handler(req, res) {
         cancelled = await Order.findOneAndUpdate(
           { _id: id, user: token._id, status: { $in: ['pending', 'quoted'] } },
           { $set: { status: 'cancelled' } },
-          { new: true, session }
+          { returnDocument: 'after', session }
         );
         if (!cancelled) throw fail(409, CHANGED);
         for (const it of cancelled.items) {

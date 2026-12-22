@@ -1,22 +1,4 @@
-{/*const nextConfig = {
-  //output: 'export',
-  reactStrictMode: true,
-  images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'res.cloudinary.com',
-        port: '',
-        pathname: '/**',
-      },
-    ],
-  },
-};
-
-module.exports = nextConfig;*/}
-
-// Destination im: next.config.js (replace the whole file)
-
+// Destination in: next.config.js
 const securityHeaders = [
   // Browsers remember to use HTTPS for 1 year. Add "; includeSubDomains" only if EVERY
   // subdomain of bazaar.et (mail, blog, ...) also works over HTTPS.
@@ -43,6 +25,15 @@ const nextConfig = {
   },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
+  },
+  // The old "Passport & Visa Services" page was removed. Permanent redirects pass its search
+  // ranking to /about and keep old links and bookmarks working.
+  async redirects() {
+    return [
+      { source: '/service', destination: '/about', permanent: true },
+      { source: '/services', destination: '/about', permanent: true },
+      { source: '/services/', destination: '/about', permanent: true },
+    ];
   },
 };
 

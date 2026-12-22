@@ -1,9 +1,19 @@
 # *
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /cart
+Disallow: /profile
+Disallow: /orders
+Disallow: /login
+Disallow: /register
+Disallow: /verify-email
+Disallow: /forgot-password
+Disallow: /reset-password
 
 # Host
-Host: https://bazaar.et
+Host: https://www.bazaar.et
 
 # Sitemaps
-Sitemap: https://bazaar.et/sitemap.xml
+Sitemap: https://www.bazaar.et/sitemap.xml

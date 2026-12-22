@@ -1,4 +1,4 @@
-// Destination in pages/cart.js  (replaces the whole file)
+// Destination in: pages/cart.js
 import Image from 'next/image';
 import Link from 'next/link';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -220,7 +220,7 @@ function CartScreen() {
                 </Link>
               </div>
             ) : (
-              <form onSubmit={handleSubmit(submitHandler)} className="mb-4">
+              <form onSubmit={(e) => handleSubmit(submitHandler)(e)} className="mb-4">
                 <div className="mb-2">
                   <label htmlFor="name">Name</label>
                   <input

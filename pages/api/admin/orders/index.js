@@ -1,4 +1,4 @@
-// Destination pages/api/admin/orders/index.js
+// Destination in your repo: pages/api/admin/orders/index.js
 //
 // Admin-only list of order requests, newest first, with a count per status for the tabs.
 //   GET /api/admin/orders?status=pending&page=1

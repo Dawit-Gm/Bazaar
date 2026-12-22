@@ -71,7 +71,7 @@ export default async function handler(req, res) {
 
   try {
     if (status !== 'cancelled') {
-      const updated = await Order.findOneAndUpdate(guard, { $set: update }, { new: true });
+      const updated = await Order.findOneAndUpdate(guard, { $set: update }, { returnDocument: 'after' });
       if (!updated) throw fail(409, 'This order was changed by someone else. Reload and try again.');
       return res.json(updated);
     }
@@ -81,7 +81,7 @@ export default async function handler(req, res) {
     try {
       let cancelled;
       await session.withTransaction(async () => {
-        cancelled = await Order.findOneAndUpdate(guard, { $set: update }, { new: true, session });
+        cancelled = await Order.findOneAndUpdate(guard, { $set: update }, { returnDocument: 'after', session });
         if (!cancelled) throw fail(409, 'This order was changed by someone else. Reload and try again.');
         for (const it of cancelled.items) {
           await Product.updateOne({ _id: it.product }, { $inc: { countInStock: it.quantity } }, { session });

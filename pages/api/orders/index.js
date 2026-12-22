@@ -1,4 +1,4 @@
-// Destination in: pages/api/orders/index.js  (replaces the earlier version)
+// Destination in : pages/api/orders/index.js
 //
 // "Order request" flow for a store that arranges delivery separately:
 //   1. Customer sends { productId, qty } pairs + name + phone (+ optional location).
@@ -126,7 +126,7 @@ export default async function handler(req, res) {
         const updated = await Product.findOneAndUpdate(
           { _id: p._id, countInStock: { $gte: qty } },
           { $inc: { countInStock: -qty } },
-          { new: true, session }
+          { returnDocument: 'after', session }
         );
         if (!updated) throw new OrderError(`Sorry, "${p.name}" is out of stock (or fewer left than requested).`, 409);
 

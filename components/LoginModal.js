@@ -1,31 +1,41 @@
-// Destination in: components/LoginModal.js  (replaces the whole file)
-import { useState, useEffect } from 'react';
+// Destination in: components/LoginModal.js
+import { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { signIn } from 'next-auth/react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-toastify';
 import Link from 'next/link';
 
+const LAST_USER_KEY = 'bazaar_last_user';
+const subscribeStorage = (cb) => {
+  window.addEventListener('storage', cb);
+  return () => window.removeEventListener('storage', cb);
+};
+const readLastUser = () => {
+  try {
+    return window.localStorage.getItem(LAST_USER_KEY);
+  } catch (e) {
+    return null;
+  }
+};
+
 export default function LoginModal({ isOpen, onClose }) {
   const [loading, setLoading] = useState(false);
   const [showEmailForm, setShowEmailForm] = useState(false);
-  const [lastUser, setLastUser] = useState(null);
+  // Last-used account, read from localStorage (null on the server)
+  const savedUser = useSyncExternalStore(subscribeStorage, readLastUser, () => null);
+  const lastUser = useMemo(() => {
+    try {
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch (e) {
+      return null;
+    }
+  }, [savedUser]);
 
   const {
     handleSubmit,
     register,
     formState: { errors },
   } = useForm();
-
-  // Load last-used account from localStorage when modal opens
-  useEffect(() => {
-    if (!isOpen) return;
-    try {
-      const saved = localStorage.getItem('bazaar_last_user');
-      if (saved) setLastUser(JSON.parse(saved));
-    } catch (e) {
-      // ignore
-    }
-  }, [isOpen]);
 
   // Initialize Google One Tap when modal opens (shows native account picker at top-right)
   useEffect(() => {

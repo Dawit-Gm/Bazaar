@@ -1,3 +1,8 @@
+// Destination in: components/TawkTo.js  (replaces the whole file)
+//
+// Mounted ONCE, in pages/_app.js (it must NOT also be in Layout.js: a second copy inserted the
+// chat script twice, and mounting it per page reloaded the widget on every navigation).
+// It hides itself on /admin pages.
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
@@ -7,9 +12,16 @@ const TawkTo = () => {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [showLogin, setShowLogin] = useState(false);
+  const isAdminPath = router.pathname.startsWith('/admin');
 
+  // The chat callbacks below live as long as the page, so they read the LATEST values from refs
   const statusRef = useRef(status);
-  statusRef.current = status;
+  const sessionRef = useRef(session);
+  const adminRef = useRef(isAdminPath);
+  useEffect(() => {
+    statusRef.current = status;
+    sessionRef.current = session;
+  }, [status, session]);
 
   // Inject tawk.to once
   useEffect(() => {
@@ -27,22 +39,21 @@ const TawkTo = () => {
     window.Tawk_API = window.Tawk_API || {};
     window.Tawk_LoadStart = new Date();
 
-    // Pre-fill visitor info when widget loads
     window.Tawk_API.onLoad = function () {
-      if (session?.user && window.Tawk_API.setAttributes) {
+      const user = sessionRef.current?.user;
+      if (user && window.Tawk_API.setAttributes) {
         window.Tawk_API.setAttributes({
-          name: session.user.name || 'Bazaar Customer',
-          email: session.user.email || '',
+          name: user.name || 'Bazaar Customer',
+          email: user.email || '',
         });
       }
+      if (adminRef.current && window.Tawk_API.hideWidget) window.Tawk_API.hideWidget();
     };
 
-    // Guest clicks chat bubble → minimize and show login modal
+    // Guest clicks chat bubble -> minimize and show login modal
     window.Tawk_API.onChatMaximized = function () {
       if (statusRef.current !== 'authenticated') {
-        if (window.Tawk_API.minimize) {
-          window.Tawk_API.minimize();
-        }
+        if (window.Tawk_API.minimize) window.Tawk_API.minimize();
         setShowLogin(true);
       }
     };
@@ -63,10 +74,19 @@ const TawkTo = () => {
     };
   }, []); // Load once
 
-  // Update tawk.to visitor info when user logs in after script is loaded
+  // Hide the chat bubble on admin pages, show it again elsewhere
+  useEffect(() => {
+    adminRef.current = isAdminPath;
+    const api = typeof window !== 'undefined' ? window.Tawk_API : null;
+    if (!api) return;
+    if (isAdminPath) api.hideWidget?.();
+    else api.showWidget?.();
+  }, [isAdminPath]);
+
+  // Update tawk.to visitor info when the user logs in after the script is loaded
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (status !== 'authenticated') return;
+    if (status !== 'authenticated' || !session?.user) return;
     if (!window.Tawk_API?.setAttributes) return;
 
     window.Tawk_API.setAttributes({
@@ -75,11 +95,7 @@ const TawkTo = () => {
     });
   }, [status, session]);
 
-  return (
-    <>
-      <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} />
-    </>
-  );
+  return <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} />;
 };
 
 export default TawkTo;

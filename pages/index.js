@@ -1,3 +1,4 @@
+// Destination in: pages/index.js
 import React, { useContext } from 'react';
 import Layout from '../components/Layout';
 import ProductItem from '../components/ProductItem';
@@ -156,7 +157,7 @@ content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
               {categories.map((category) => (
                 <Link
                   key={category}
-                  href={`/search?category=${category}`}
+                  href={`/search?category=${encodeURIComponent(category)}`}
                   className="block px-4 py-3 rounded-lg transition-colors hover:bg-gray-50 text-gray-700"
                 >
                   {category}

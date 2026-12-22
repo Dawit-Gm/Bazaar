@@ -2,7 +2,7 @@
 import axios from 'axios';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import Layout from '../../components/Layout';
 import { getError } from '../../utils/error';
@@ -212,36 +212,45 @@ export default function AdminOrdersScreen() {
 
   const [filter, setFilter] = useState('pending');
   const [page, setPage] = useState(1);
-  const [data, setData] = useState({ orders: [], pages: 1, total: 0, counts: {} });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [openId, setOpenId] = useState(null);
+  const [tick, setTick] = useState(0); // bump to reload the list
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const { data: d } = await axios.get('/api/admin/orders', {
-        params: { status: filter === 'all' ? undefined : filter, page },
-      });
-      setData(d);
-    } catch (err) {
-      setError(getError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [filter, page]);
+  // `result` holds the last answer together with the filter/page it was fetched for.
+  // "loading" is simply: the answer on screen is not for the current filter/page yet.
+  const [result, setResult] = useState({
+    key: '',
+    data: { orders: [], pages: 1, total: 0, counts: {} },
+    error: '',
+  });
+  const requestKey = `${filter}|${page}|${tick}`;
+  const loading = result.key !== requestKey;
+  const { data, error } = result;
 
   useEffect(() => {
-    if (isAdmin) load();
-  }, [isAdmin, load]);
+    if (!isAdmin) return;
+    let cancelled = false;
+    axios
+      .get('/api/admin/orders', { params: { status: filter === 'all' ? undefined : filter, page } })
+      .then(({ data: d }) => {
+        if (!cancelled) setResult({ key: requestKey, data: d, error: '' });
+      })
+      .catch((err) => {
+        if (!cancelled) setResult((r) => ({ ...r, key: requestKey, error: getError(err) }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, filter, page, requestKey]);
 
   const handleUpdate = (updated) => {
-    setData((d) => ({
-      ...d,
-      orders: d.orders.map((o) => (o._id === updated._id ? { ...o, ...updated, user: o.user } : o)),
+    setResult((r) => ({
+      ...r,
+      data: {
+        ...r.data,
+        orders: r.data.orders.map((o) => (o._id === updated._id ? { ...o, ...updated, user: o.user } : o)),
+      },
     }));
-    load(); // refresh tab counts and drop the order from this tab if its status changed
+    setTick((t) => t + 1); // refresh tab counts and drop the order from this tab if its status changed
   };
 
   const pickFilter = (f) => {

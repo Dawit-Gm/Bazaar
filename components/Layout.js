@@ -1,9 +1,9 @@
-// Destination in: components/Layout.js  (replaces the whole file; same as the earlier title version plus encodeURIComponent in the search box)
+// Destination in: components/Layout.js
 import { signOut, useSession } from 'next-auth/react';
 import TawkTo from './TawkTo';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
-import React, { useContext, useEffect, useState, useRef} from 'react';
+import React, { useContext, useEffect, useState, useRef, useSyncExternalStore } from 'react';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { Store } from '../utils/Store';
@@ -20,10 +20,15 @@ export default function Layout({ children, title }) {
   const { data: session } = useSession();
   const { state, dispatch } = useContext(Store);
   const { cart } = state;
-  const [cartItemsCount, setCartItemsCount] = useState(0);
-  useEffect(() => {
-    setCartItemsCount(cart.cartItems.reduce((a, c) => a + c.quantity, 0));
-  }, [cart.cartItems]);
+  // The cart lives in the browser (localStorage), so the server always renders 0. `isClient`
+  // is false while the page is generated on the server and during hydration, then true: this
+  // keeps the badge from causing a hydration mismatch without calling setState in an effect.
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  const cartItemsCount = isClient ? cart.cartItems.reduce((a, c) => a + c.quantity, 0) : 0;
   const logoutClickHandler = () => {
     Cookies.remove('cart');
     dispatch({ type: 'CART_RESET' });

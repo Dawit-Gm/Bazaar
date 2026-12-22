@@ -1,49 +1,26 @@
-/*const cloudinary = require('cloudinary').v2;
-
-export default function signature(req, res) {
-  const timestamp = Math.round(new Date().getTime() / 1000);
-  const signature = cloudinary.utils.api_sign_request(
-    {
-      timestamp: timestamp,
-    },
-    process.env.CLOUDINARY_SECRET
-  );
-
-  res.statusCode = 200;
-  res.json({ signature, timestamp });
-}
-*/
-/*import { getToken } from 'next-auth/jwt';
-const cloudinary = require('cloudinary').v2;
-export default async function handler(req, res) {
- const user = await getToken({ req });
-  if (!user || !user.isAdmin) {
-    return res.status(401).send('admin signin required');
-  }
-  
-  if (req.method !== 'POST') {
-    return res.status(400).send({ message: 'Method not allowed' });
-  }
-  const timestamp = Math.round(new Date().getTime() / 1000);
-  const signature = cloudinary.utils.api_sign_request(
-    { timestamp },
-    process.env.CLOUDINARY_SECRET
-  );
-  res.status(200).json({ signature, timestamp });
-}*/
-
+// Destination in : pages/api/admin/cloudinary-sign.js  (replaces the whole file)
+//
+// Signs a direct browser -> Cloudinary image upload. Besides the timestamp, the signature now
+// also fixes the destination folder and the allowed file types, so even a stolen signature can
+// only upload JPG / PNG / WebP images into the "bazaar" folder, and it expires after a few minutes.
 import { requireAdmin } from '../../../utils/requireAdmin';
 const cloudinary = require('cloudinary').v2;
 
+const FOLDER = 'bazaar';
+const ALLOWED_FORMATS = 'jpg,jpeg,png,webp';
+
 export default async function handler(req, res) {
-  if (!(await requireAdmin(req, res))) return;
   if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).send({ message: 'Method not allowed' });
   }
+  if (!(await requireAdmin(req, res))) return;
+
   const timestamp = Math.round(new Date().getTime() / 1000);
   const signature = cloudinary.utils.api_sign_request(
-    { timestamp },
+    { allowed_formats: ALLOWED_FORMATS, folder: FOLDER, timestamp },
     process.env.CLOUDINARY_SECRET
   );
-  res.status(200).json({ signature, timestamp });
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json({ signature, timestamp, folder: FOLDER, allowed_formats: ALLOWED_FORMATS });
 }
