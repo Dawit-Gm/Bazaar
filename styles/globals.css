@@ -1,242 +1,186 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;500&display=swap');
-
+/* Destination in : styles/globals.css  (replaces the whole file)
+   Design tokens live in tailwind.config.js; this file holds the base styles and the shared
+   component classes. Fonts are loaded by next/font in pages/_app.js (no @import here). */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-html,
-
-header {
-  background-color:#B5E582;
-  position: relative;
-  flex-wrap: wrap;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background-color: #FAF8F5;
+    color: #1C1917;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-serif), var(--font-serif-et), Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  ::selection {
+    background: #F6E9DC;
+    color: #1C1917;
+  }
+  :focus-visible {
+    outline: 2px solid #B45309;
+    outline-offset: 2px;
   }
 
-.btn {
-  background-color: #66BF4C ;
-  color: white;
-}
-
-.btn:hover {
-  background-color: #008000;
-}
-
-.btn:active {
-  background-color: #3F8C26; /* Darker amber */ 
-}
-
-.flex {
-  font-weight: bold;
-  font-family: "Roboto", sans-serif;
-}
-
-
-body {
-  background-color: white;
-  padding: 0;
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Oxygen,
-    Ubuntu, Cantarell, Fira Sans, Droid Sans, Helvetica Neue, sans-serif;
-}
-
-input, 
-select, 
-textarea {
-  padding: 0.5rem;  
-  border: 1px solid #dbe2ef;
-  border-radius: 0.25rem;
-  outline: none;   
-}
-
-input:focus,
-select:focus,  
-textarea:focus {
-    border-color : #66BF4C ;
-}
-
- /*.carousel {
-      top: 0px;
-      left: 0%;
-      right: 0%;
-     }*/
-   
-   .card{
-     height:270px;
-   } 
-   
-   .cardname {
-     font-size: small;
-    }
-   
-    .contact {
-     font-size: small;
-    }
- 
-    .react-grid-layout {
-       height: auto !important;
-     }
- @media (max-width: 480px) { /* Smaller breakpoint for even smaller screens */
-  .about {
-    margin-left: 40px; /* Even smaller margin for very small screens */
-    margin-right: 40px;
+  /* Form controls */
+  /* :where() keeps this at zero specificity, so a class such as w-24 or border-0 still wins */
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']), textarea) {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.6rem 0.8rem;
+    background: #fff;
+    color: #1C1917;
+    border: 1px solid #78716C;
+    border-radius: 0.375rem;
+    outline: none;
+    transition: border-color 150ms, box-shadow 150ms;
   }
-  .services-content {
-    margin-left: 40px; /* Even smaller margin */
-    margin-right: 40px;
+  select {
+    min-height: 2.75rem;
+    padding: 0.6rem 2rem 0.6rem 0.8rem;
+    background-color: #fff;
+    color: #1C1917;
+    border: 1px solid #78716C;
+    border-radius: 0.375rem;
+    outline: none;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #78716C;
+    opacity: 1;
+  }
+  input:focus,
+  select:focus,
+  textarea:focus {
+    border-color: #B45309;
+    box-shadow: 0 0 0 3px rgba(180, 83, 9, 0.18);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #B45309;
+  }
+  label {
+    display: inline-block;
+    margin-bottom: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
   }
 }
 
- @media (max-width: 767px) {
-  .services-content {
-    margin-left: 60px; /* Smaller margin on smaller screens */
-    margin-right: 60px;
-   }
-  .about {
-    margin-left: 60px; /* Smaller margin for smaller screens */
-    margin-right: 60px;
+@layer components {
+  /* Buttons ------------------------------------------------------------ */
+  .btn-primary,
+  .btn-secondary,
+  .btn-accent,
+  .primary-button,
+  .default-button,
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.65rem 1.4rem;
+    border: 1px solid transparent;
+    border-radius: 0.375rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color 150ms, color 150ms, border-color 150ms;
   }
-  input {
-   width: 50vw;
-   height: 38px;
-   }
-   .btn{
-    height: 36px;
-    width: 36px;
-   }
-  .grid {
-      top: 5px;
-      left: 0%;
-      right: 0%;
-      gap: 0.5rem;
-      position: relative;
-    } 
- 
-}
-
-@media only screen and (min-width: 768px) and (max-width: 99999px) {
-  input {
-    width: 30vw;
-    height: 45px;
+  .btn-primary,
+  .primary-button,
+  .btn {
+    background: #1C1917;
+    color: #FAF8F5;
   }
-  .btn{
-    height: 43px;
-    width: 43px;
-   }
- .grid {
-      top: 5px;
-      left: 0%;
-      right: 0%;
-      gap: 0.9rem;
-      position: relative;
-       } 
-   
-}
-  
-
- 
-.icon-count-container {
-  position: relative; 
-}
-.item-count {
-  position: absolute;
-  top: 3px; 
-  right: 7px;
-  color: #FFFFFF;
-  font-size: smaller;
-  background: #ee2f2f;
-  padding: 0px 6px;
-  border-radius: 100%;
-}
- .card {
-  background: white; 
-  border-radius: 0%;  
-  border: 1px solid #e5e7eb;      
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
-  padding: 0rem;  
-  text-align: center;
-  font-family: Arial, Helvetica, sans-serif;  
-}
-
-.primary-button {
-    padding: 0.5rem 1rem; 
-    border-radius: 0.5rem; 
-    margin: 0.25rem;
-    margin-top: 0.5rem;
-    margin-bottom: 2rem;
-    background-color: #66BF4C ;
-    color: #FFFFFF;
+  .btn-primary:hover,
+  .primary-button:hover,
+  .btn:hover {
+    background: #9A3F0B;
   }
-  
-  .primary-button:hover {
-    background-color: #008000;
+  .btn-accent {
+    background: #B45309;
+    color: #fff;
   }
-  
-  .primary-button:active {
-    background-color: #3F8C26; /* Darker amber */ 
+  .btn-accent:hover {
+    background: #9A3F0B;
+  }
+  .btn-secondary,
+  .default-button {
+    background: transparent;
+    color: #1C1917;
+    border-color: #1C1917;
+  }
+  .btn-secondary:hover,
+  .default-button:hover {
+    background: #1C1917;
+    color: #FAF8F5;
+  }
+  .btn-primary:disabled,
+  .btn-secondary:disabled,
+  .btn-accent:disabled,
+  .primary-button:disabled,
+  .default-button:disabled,
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
+  /* Surfaces ----------------------------------------------------------- */
+  .card {
+    background: #fff;
+    border: 1px solid #E7E2DA;
+    border-radius: 0.5rem;
+  }
+  .alert-error {
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(159, 18, 57, 0.3);
+    border-radius: 0.375rem;
+    background: rgba(159, 18, 57, 0.06);
+    color: #9F1239;
+    font-size: 0.875rem;
+  }
 
-a {  
-  color: black;    
-  text-decoration: none;
+  /* Small helpers ------------------------------------------------------ */
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #78716C;
+  }
+  .link {
+    color: #B45309;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    color: #9A3F0B;
+  }
 }
 
-a:hover {  
-  color: black;
-}
-
- .add-cart{
-  color: #66BF4C;
-  cursor: pointer;
- }
-.add-cart:hover {
-  color: #008000; /* Lighter amber */
-}
-.add-cart:active {
-  background-color: #3F8C26; /* Darker amber */ 
-}
-
-
-.contact:hover {
-  color: #008000; /* Lighter amber */
-}
-
-.contact:active {
-  background-color: #3F8C26; /* Darker amber */ 
-}
-
-.default-button {
-  background-color: #f9fafb;
-  color:#212121 ;  
-  padding: 0.5rem 1rem; 
-  border-radius: 0.4rem;  
-  border: 1px solid #dbe2ef;
-  box-shadow: 0 2px 6px 0 rgb(0 0 0 / 8%);    
-  outline: none;
-  cursor: pointer;    
-
-}
-
-.default-button:hover {
-  background-color: #f1f5f9;
-}
-.factory-price-label {
-  display: block;
-  margin-top: 0px;
-  font-size: 0.8em; /* Reduced from 0.9em */
-  color: #4a4a4a;
-}
-/* Base Styles */
-.services-content {
-  margin-left: 80px;
-  margin-right: 80px;
-}
-
-.footer{
-  display: flex; 
-  height: 3rem;
-  justify-content: center;
-  align-items: center;
-  box-shadow: inset 0 0 2rem rgba(0,0,0,0.1);
-  background: #B5E582;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
