@@ -17,28 +17,7 @@ import { Carousel } from 'react-responsive-carousel';
 export default function Home({ products, categories }) {
   const { state, dispatch } = useContext(Store);
   const { cart } = state;
- // const [containerWidth, setContainerWidth] = useState(0);
-
- {/* // Use useLayoutEffect to ensure DOM is updated before accessing elements
-  useLayoutEffect(() => {
-    const handleResize = () => {
-      const gridContainer = document.getElementById('grid-container');
-      if (gridContainer) {
-        setContainerWidth(gridContainer.offsetWidth);
-      }
-    };
-
-    // Ensure grid-container exists before accessing its properties
-    const gridContainer = document.getElementById('grid-container');
-    if (gridContainer) {
-      setContainerWidth(gridContainer.offsetWidth);
-    }
-
-    window.addEventListener('resize', handleResize);
-    return () => {
-      window.removeEventListener('resize', handleResize);
-    };
-  }, []);*/}
+ 
 
   const addToCartHandler = async (product) => {
     const existItem = cart.cartItems.find((x) => x.slug === product.slug);
@@ -55,35 +34,13 @@ export default function Home({ products, categories }) {
   const imageUrls = [
 
     'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1719910428/plastic_products_hdzp3p.jpg',
+    'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798014230/traditional-ethiopian-handicrafts-souvenirs-sale-260nw-2725277393_ixuoow.webp',
     
   ];
 
   return (
     <Layout>
-     {/* <DefaultSeo
-        title="Buy Plastic Products Online With a Factory Price Option in Addis Ababa, Ethiopia"
-        description="Shop affordable plastic products With a Factory Price Option at Ethiopia’s top online store, Bazaar.com. Find chairs, tables, kitchenwares, and more. Enjoy quick delivery in Addis Ababa and save time and money."
-        canonical="https://www.bazaar.et/"
-        openGraph={{
-          url: 'https://www.bazaar.et/',
-          title: 'Buy Plastic Products Online With a Factory Price Option in Addis Ababa, Ethiopia',
-          description: "Shop affordable plastic products With a Factory Price Option at Ethiopia’s top online store, Bazaar.com. Find chairs, tables, kitchenwares, and more. Enjoy quick delivery in Addis Ababa and save time and money.",
-          images: imageUrls.map((url) => ({ url })),
-          site_name: 'Bazaar',
-        }}
-        additionalLinkTags={[
-          {
-            rel: 'icon',
-            href: 'public/favicon.ico',
-          },
-        ]}
-        additionalMetaTags={[
-          {
-            name: 'google-site-verification',
-            content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
-          },
-        ]}
-      />*/}
+    
       <DefaultSeo
 title="Bazaar — Ethiopian Handcrafts, Souvenirs & Household Essentials"
 titleTemplate="%s | Bazaar.et"
@@ -146,14 +103,9 @@ content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
         <div className="grid md:grid-cols-4 md:gap-5">
           {/* Categories Sidebar - Hidden on mobile, visible on md+ */}
           <div className="hidden md:block md:col-span-1 bg-white p-4 rounded-lg shadow-sm border border-gray-100">
-            {/*<h2 className="text-xl font-semibold mb-4">Products</h2>*/}
+            
             <nav className="space-y-2">
-             {/*<Link
-                href="/search"
-                className="block px-4 py-3 rounded-lg hover:bg-gray-50 text-gray-700"
-              >
-                All Products
-              </Link>*/}
+             
               {categories.map((category) => (
                 <Link
                   key={category}
