@@ -1,4 +1,4 @@
-// Destination in: styles/globals.css  (replaces the whole file)
+/* Destination in: styles/globals.css  (replaces the whole file)
    Design tokens live in tailwind.config.js; this file holds the base styles and the shared
    component classes. Fonts are loaded by next/font in pages/_app.js (no @import here). */
 @tailwind base;
