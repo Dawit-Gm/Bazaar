@@ -1,4 +1,4 @@
-/* Destination in : styles/globals.css  (replaces the whole file)
+// Destination in: styles/globals.css  (replaces the whole file)
    Design tokens live in tailwind.config.js; this file holds the base styles and the shared
    component classes. Fonts are loaded by next/font in pages/_app.js (no @import here). */
 @tailwind base;
@@ -78,6 +78,25 @@
     font-size: 0.875rem;
     font-weight: 500;
   }
+}
+
+/* Amharic (Ethiopic script): taller lines, and no letter-spacing, which breaks the shapes of Ethiopic
+   letters. The brand wordmark BAZAAR uses its own spacing and is not affected. */
+[lang='am'] {
+  line-height: 1.7;
+}
+[lang='am'] .leading-snug,
+[lang='am'] .leading-tight,
+[lang='am'] .leading-none {
+  line-height: 1.5;
+}
+[lang='am'] .tracking-wide,
+[lang='am'] .tracking-wider,
+[lang='am'] .eyebrow,
+[lang='am'] .btn-primary,
+[lang='am'] .btn-secondary,
+[lang='am'] .btn-accent {
+  letter-spacing: normal;
 }
 
 @layer components {

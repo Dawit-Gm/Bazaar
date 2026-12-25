@@ -16,13 +16,16 @@ const PRIVATE = [
   '/verify-email', '/forgot-password', '/reset-password', '/404',
 ];
 
+// Amharic pages (/am/...) stay out of the sitemap until the Amharic site is complete (last batch).
+const AMHARIC_PENDING = ['/am', '/am/*'];
+
 /** @type {import('next-sitemap').IConfig} */
 module.exports = {
   siteUrl: SITE_URL,
   generateRobotsTxt: true,
   changefreq: 'weekly',
   priority: 0.7,
-  exclude: PRIVATE,
+  exclude: [...PRIVATE, ...AMHARIC_PENDING],
   robotsTxtOptions: {
     policies: [
       {

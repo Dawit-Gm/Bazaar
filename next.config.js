@@ -1,4 +1,4 @@
-// Destination in: next.config.js
+// Destination in : next.config.js  (replaces the whole file)
 const securityHeaders = [
   // Browsers remember to use HTTPS for 1 year. Add "; includeSubDomains" only if EVERY
   // subdomain of bazaar.et (mail, blog, ...) also works over HTTPS.
@@ -13,6 +13,11 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Amharic pages live under /am (for example /am/search); English keeps today's URLs.
+  i18n: {
+    locales: ['en', 'am'],
+    defaultLocale: 'en',
+  },
   images: {
     remotePatterns: [
       {

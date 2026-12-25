@@ -1,8 +1,9 @@
-// Destination in : pages/_app.js  (replaces the whole file)
+// Destination in: pages/_app.js  (replaces the whole file)
 import '../styles/globals.css';
 import { SessionProvider } from 'next-auth/react';
 import { StoreProvider } from '../utils/Store';
 import Head from 'next/head';
+import { useRouter } from 'next/router';
 import Script from 'next/script';
 import TawkTo from '../components/TawkTo';
 import RememberSocialUser from '../components/RememberSocialUser';
@@ -17,6 +18,7 @@ const notoSansEthiopic = Noto_Sans_Ethiopic({ subsets: ['ethiopic'], variable: '
 const fontVars = [fraunces, inter, notoSerifEthiopic, notoSansEthiopic].map((f) => f.variable).join(' ');
 
 function MyApp({ Component, pageProps: { session, ...pageProps } }) {
+  const { locale } = useRouter();
   return (
     <>
       <Head>
@@ -34,7 +36,7 @@ function MyApp({ Component, pageProps: { session, ...pageProps } }) {
         strategy="afterInteractive"
       />
 
-      <div className={`${fontVars} font-sans`}>
+      <div lang={locale} className={`${fontVars} font-sans`}>
         <SessionProvider session={session}>
           <StoreProvider>
             <RememberSocialUser />

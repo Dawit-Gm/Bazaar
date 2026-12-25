@@ -1,4 +1,4 @@
-// Destination in : components/CartDrawer.js  (new file)
+// Destination in: components/CartDrawer.js  (replaces the whole file)
 //
 // Slide-in cart opened from the header. It reads and writes the same cart state as the cart page
 // (utils/Store.js, same actions, same live stock check through /api/products/[id]); it only
@@ -10,10 +10,11 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { XMarkIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Store } from '../utils/Store';
-import { formatNumber } from '../utils/format';
+import { useT, formatPrice } from '../utils/i18n';
 
 export default function CartDrawer({ open, onClose }) {
   const { state, dispatch } = useContext(Store);
+  const { t, locale } = useT();
   const { cartItems } = state.cart;
   const [busySlug, setBusySlug] = useState(null);
   const closeRef = useRef(null);
@@ -45,7 +46,7 @@ export default function CartDrawer({ open, onClose }) {
     try {
       const { data } = await axios.get(`/api/products/${item._id}`);
       if (!data || data.countInStock < quantity) {
-        toast.error('Sorry. Product is out of stock');
+        toast.error(t('cart.outOfStock'));
         return;
       }
       dispatch({
@@ -53,7 +54,7 @@ export default function CartDrawer({ open, onClose }) {
         payload: { ...item, quantity, price: data.price, countInStock: data.countInStock },
       });
     } catch (err) {
-      toast.error('Could not update the cart. Please try again.');
+      toast.error(t('cart.updateFailed'));
     } finally {
       setBusySlug(null);
     }
@@ -65,22 +66,25 @@ export default function CartDrawer({ open, onClose }) {
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Your cart"
+        aria-label={t('cart.title')}
         className="absolute right-0 top-0 flex h-full w-full max-w-md animate-drawer-in flex-col bg-ivory shadow-xl"
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="text-xl">Your cart{count > 0 ? ` (${count})` : ''}</h2>
-          <button ref={closeRef} onClick={onClose} aria-label="Close cart" className="rounded p-1 hover:bg-sand">
+          <h2 className="text-xl">
+            {t('cart.title')}
+            {count > 0 ? ` (${count})` : ''}
+          </h2>
+          <button ref={closeRef} onClick={onClose} aria-label={t('cart.close')} className="rounded p-1 hover:bg-sand">
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
 
         {cartItems.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
-            <p className="font-serif text-xl">Your cart is empty</p>
-            <p className="text-sm text-stone">Browse the collection and add what you like.</p>
+            <p className="font-serif text-xl">{t('cart.empty')}</p>
+            <p className="text-sm text-stone">{t('cart.emptyHint')}</p>
             <Link href="/search" onClick={onClose} className="btn-primary">
-              Shop the collection
+              {t('cart.shop')}
             </Link>
           </div>
         ) : (
@@ -103,11 +107,11 @@ export default function CartDrawer({ open, onClose }) {
                       <Link href={`/product/${item.slug}`} onClick={onClose} className="line-clamp-2 font-serif leading-snug">
                         {item.name}
                       </Link>
-                      <p className="mt-1 text-sm tabular-nums text-stone">ETB {formatNumber(item.price)}</p>
+                      <p className="mt-1 text-sm tabular-nums text-stone">{formatPrice(item.price, locale)}</p>
                       <div className="mt-auto flex items-center justify-between pt-2">
                         <div className="inline-flex items-center rounded border border-stone">
                           <button
-                            aria-label="Decrease quantity"
+                            aria-label={t('cart.decrease')}
                             disabled={item.quantity <= 1 || busySlug === item.slug}
                             onClick={() => changeQty(item, item.quantity - 1)}
                             className="p-2 disabled:opacity-40"
@@ -116,7 +120,7 @@ export default function CartDrawer({ open, onClose }) {
                           </button>
                           <span className="min-w-[2rem] text-center text-sm tabular-nums">{item.quantity}</span>
                           <button
-                            aria-label="Increase quantity"
+                            aria-label={t('cart.increase')}
                             disabled={item.quantity >= max || busySlug === item.slug}
                             onClick={() => changeQty(item, item.quantity + 1)}
                             className="p-2 disabled:opacity-40"
@@ -125,7 +129,7 @@ export default function CartDrawer({ open, onClose }) {
                           </button>
                         </div>
                         <button
-                          aria-label={`Remove ${item.name}`}
+                          aria-label={t('cart.remove', { name: item.name })}
                           onClick={() => dispatch({ type: 'CART_REMOVE_ITEM', payload: item })}
                           className="p-2 text-stone hover:text-danger"
                         >
@@ -140,18 +144,15 @@ export default function CartDrawer({ open, onClose }) {
 
             <div className="border-t border-line bg-white px-5 py-4">
               <div className="flex items-baseline justify-between">
-                <span className="text-sm text-stone">Subtotal</span>
-                <span className="font-serif text-xl tabular-nums">ETB {formatNumber(subtotal)}</span>
+                <span className="text-sm text-stone">{t('cart.subtotal')}</span>
+                <span className="font-serif text-xl tabular-nums">{formatPrice(subtotal, locale)}</span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-stone">
-                Delivery is arranged separately. We tell you the delivery price after we check your items, and you pay
-                cash on delivery. Nothing is charged now.
-              </p>
+              <p className="mt-2 text-xs leading-relaxed text-stone">{t('cart.note')}</p>
               <Link href="/cart" onClick={onClose} className="btn-primary mt-4 w-full">
-                Review cart and send request
+                {t('cart.review')}
               </Link>
               <button onClick={onClose} className="btn-secondary mt-2 w-full">
-                Continue shopping
+                {t('cart.continue')}
               </button>
             </div>
           </>

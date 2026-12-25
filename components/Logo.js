@@ -1,11 +1,13 @@
-// Destination in : components/Logo.js  (new file)
+// Destination in: components/Logo.js  (replaces the whole file)
 //
 // Brand mark drawn in code (no remote image): a market arch with a "B", plus the wordmark.
 //   <Logo />                   arch + BAZAAR (header)
 //   <Logo variant="wordmark" /> BAZAAR + tagline only (footer, emails)
 import React from 'react';
+import { useT } from '../utils/i18n';
 
 export default function Logo({ variant = 'full', className = '' }) {
+  const { t } = useT();
   return (
     <span className={`inline-flex items-center gap-3 text-ink ${className}`}>
       {variant === 'full' && (
@@ -26,7 +28,7 @@ export default function Logo({ variant = 'full', className = '' }) {
       <span className="flex flex-col leading-none">
         <span className="font-serif text-xl tracking-[0.2em] sm:text-2xl">BAZAAR</span>
         {variant === 'wordmark' && (
-          <span className="mt-1.5 text-[0.625rem] uppercase tracking-[0.28em] text-stone">Ethiopian crafts</span>
+          <span className="mt-1.5 text-[0.625rem] uppercase leading-normal tracking-[0.28em] text-stone">{t('logo.tagline')}</span>
         )}
       </span>
     </span>

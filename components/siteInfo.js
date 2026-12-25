@@ -1,4 +1,4 @@
-// Destination in : components/siteInfo.js  (new file)
+// Destination in : components/siteInfo.js  (replaces the whole file)
 //
 // Shop details shown in the footer. Edit here, in one place.
 // Leave `hours` empty ('') to hide the opening-hours line, for example:
@@ -9,5 +9,7 @@ export const SITE = {
   phoneIntl: '+251977757992',
   email: 'info@bazaar.et',
   addressLines: ['Addis Ketma, Merkato', 'Addis Ababa, Ethiopia'],
+  addressLinesAm: ['አዲስ ከተማ፣ መርካቶ', 'አዲስ አበባ፣ ኢትዮጵያ'],
   hours: '',
+  hoursAm: '', // the same opening hours written in Amharic
 };

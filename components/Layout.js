@@ -1,8 +1,8 @@
 // Destination in: components/Layout.js  (replaces the whole file)
 //
-// Site shell: announcement bar, sticky header (logo, nav, search, account, cart), cart drawer, footer.
-// Behaviour kept from the old file: page <title>, noindex on /admin, toasts, logout clears the cart,
-// live cart count. Chat (Tawk.to) is mounted once in _app.js, not here.
+// Site shell: announcement bar, sticky header (logo, nav, search, language, account, cart), cart drawer, footer.
+// Texts come from locales/en.js and locales/am.js through useT().
+// Chat (Tawk.to) is mounted once in _app.js, not here.
 import { signOut, useSession } from 'next-auth/react';
 import Link from 'next/link';
 import Cookies from 'js-cookie';
@@ -19,14 +19,17 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { Store } from '../utils/Store';
+import { SITE_URL } from '../utils/site';
+import { useT, localePath, AM_INDEXABLE } from '../utils/i18n';
 import Logo from './Logo';
 import CartDrawer from './CartDrawer';
+import LanguageSwitcher from './LanguageSwitcher';
 import { SITE } from './siteInfo';
 
 const NAV = [
-  { label: 'Shop', href: '/search' },
-  { label: 'About', href: '/about' },
-  { label: 'Contact', href: '/contact' },
+  { key: 'nav.shop', href: '/search' },
+  { key: 'nav.about', href: '/about' },
+  { key: 'nav.contact', href: '/contact' },
 ];
 
 export default function Layout({ children, title }) {
@@ -34,6 +37,7 @@ export default function Layout({ children, title }) {
   const { state, dispatch } = useContext(Store);
   const { cart } = state;
   const router = useRouter();
+  const { t, locale } = useT();
   const isAdminRoute = router.pathname.startsWith('/admin');
 
   // The cart lives in the browser (localStorage), so the server always renders 0. `isClient` is
@@ -54,7 +58,7 @@ export default function Layout({ children, title }) {
   const logoutClickHandler = () => {
     Cookies.remove('cart');
     dispatch({ type: 'CART_RESET' });
-    signOut({ callbackUrl: '/login' });
+    signOut({ callbackUrl: localePath('/login', locale) });
   };
 
   const submitHandler = (e) => {
@@ -94,27 +98,33 @@ export default function Layout({ children, title }) {
 
   const initial = (session?.user?.name || session?.user?.email || '?').charAt(0).toUpperCase();
   const userLinks = [
-    { label: 'Profile', href: '/profile' },
-    { label: 'My orders', href: '/orders' },
-    ...(session?.user?.isAdmin ? [{ label: 'Admin dashboard', href: '/admin/dashboard' }] : []),
+    { label: t('account.profile'), href: '/profile' },
+    { label: t('account.orders'), href: '/orders' },
+    ...(session?.user?.isAdmin ? [{ label: t('account.admin'), href: '/admin/dashboard' }] : []),
   ];
+
+  // Search engines: admin pages are never indexed; Amharic pages stay hidden until the Amharic
+  // site is complete (AM_INDEXABLE in utils/i18n.js); then each page points to its other-language twin.
+  const robots = isAdminRoute ? 'noindex,nofollow' : locale === 'am' && !AM_INDEXABLE ? 'noindex,follow' : null;
+  const pagePath = router.asPath.split('#')[0].split('?')[0] || '/';
+  const alternates = !isAdminRoute && AM_INDEXABLE;
 
   const searchForm = (idSuffix) => (
     <form onSubmit={submitHandler} role="search" className="relative w-full">
       <label htmlFor={`site-search-${idSuffix}`} className="sr-only">
-        Search products
+        {t('search.label')}
       </label>
       <input
         id={`site-search-${idSuffix}`}
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search products"
+        placeholder={t('search.placeholder')}
         className="!rounded-full !bg-sand !py-2 !pl-4 !pr-11"
       />
       <button
         type="submit"
-        aria-label="Search"
+        aria-label={t('search.submit')}
         className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full p-2 text-ink hover:bg-line"
       >
         <MagnifyingGlassIcon className="h-5 w-5" />
@@ -126,35 +136,38 @@ export default function Layout({ children, title }) {
     <>
       <Head>
         {title && <title>{`${title} | Bazaar`}</title>}
-        {isAdminRoute && <meta name="robots" content="noindex,nofollow" />}
+        {robots && <meta name="robots" content={robots} key="robots" />}
+        {alternates && <link rel="alternate" hrefLang="en" href={`${SITE_URL}${pagePath}`} key="hl-en" />}
+        {alternates && <link rel="alternate" hrefLang="am" href={`${SITE_URL}${localePath(pagePath, 'am')}`} key="hl-am" />}
+        {alternates && <link rel="alternate" hrefLang="x-default" href={`${SITE_URL}${pagePath}`} key="hl-x" />}
       </Head>
       <ToastContainer position="bottom-center" limit={1} />
 
       <div className="flex min-h-screen flex-col bg-ivory text-ink">
         {!isAdminRoute && (
           <div className="bg-ink px-4 py-2 text-center text-xs tracking-wide text-ivory">
-            Cash on delivery <span className="mx-2 text-stone">|</span>
-            <span className="hidden sm:inline">Delivery price confirmed before you pay</span>
-            <span className="sm:hidden">Pay when it arrives</span>
+            {t('announce.cod')} <span className="mx-2 text-stone">|</span>
+            <span className="hidden sm:inline">{t('announce.deliveryLong')}</span>
+            <span className="sm:hidden">{t('announce.deliveryShort')}</span>
           </div>
         )}
 
         <header className="sticky top-0 z-40 border-b border-line bg-ivory/95 backdrop-blur">
-          <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">
             <button
               className="-ml-2 rounded p-2 hover:bg-sand md:hidden"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-label={menuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
             >
               {menuOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
             </button>
 
-            <Link href="/" aria-label="Bazaar, home" className="mr-auto md:mr-0">
+            <Link href="/" aria-label={t('nav.home')} className="mr-auto md:mr-0">
               <Logo />
             </Link>
 
-            <nav aria-label="Main" className="ml-6 hidden items-center gap-7 md:flex">
+            <nav aria-label={t('nav.main')} className="ml-6 hidden items-center gap-7 md:flex">
               {NAV.map((item) => (
                 <Link
                   key={item.href}
@@ -163,7 +176,7 @@ export default function Layout({ children, title }) {
                     router.pathname === item.href ? 'text-clay' : ''
                   }`}
                 >
-                  {item.label}
+                  {t(item.key)}
                 </Link>
               ))}
             </nav>
@@ -171,11 +184,18 @@ export default function Layout({ children, title }) {
             <div className="mx-4 hidden max-w-sm flex-1 md:block lg:ml-auto">{searchForm('desktop')}</div>
 
             <div className="flex items-center gap-1 md:ml-0">
+              <div className="hidden lg:block">
+                <LanguageSwitcher variant="segmented" />
+              </div>
+              <div className="lg:hidden">
+                <LanguageSwitcher variant="compact" />
+              </div>
+
               {session?.user ? (
                 <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setUserMenuOpen((v) => !v)}
-                    aria-label="Account menu"
+                    aria-label={t('account.menu')}
                     aria-expanded={userMenuOpen}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-ink text-sm font-medium text-ivory hover:bg-clay-dark"
                   >
@@ -203,7 +223,7 @@ export default function Layout({ children, title }) {
                         }}
                         className="block w-full px-4 py-2 text-left text-sm hover:bg-sand"
                       >
-                        Log out
+                        {t('account.logout')}
                       </button>
                     </div>
                   )}
@@ -212,16 +232,16 @@ export default function Layout({ children, title }) {
                 <Link
                   href="/login"
                   className="flex items-center gap-1.5 rounded p-2 text-sm hover:bg-sand"
-                  aria-label="Log in or register"
+                  aria-label={t('account.loginOrRegister')}
                 >
                   <UserIcon className="h-6 w-6" />
-                  <span className="hidden lg:inline">Log in</span>
+                  <span className="hidden lg:inline">{t('account.login')}</span>
                 </Link>
               )}
 
               <button
                 onClick={() => setCartOpen(true)}
-                aria-label={`Open cart, ${cartItemsCount} items`}
+                aria-label={t('cart.open', { count: cartItemsCount })}
                 className="relative rounded p-2 hover:bg-sand"
               >
                 <ShoppingBagIcon className="h-6 w-6" />
@@ -237,22 +257,29 @@ export default function Layout({ children, title }) {
           {/* Mobile: search row + menu panel */}
           <div className="px-4 pb-3 md:hidden">{searchForm('mobile')}</div>
           {menuOpen && (
-            <nav aria-label="Mobile" className="border-t border-line bg-ivory px-4 py-2 md:hidden">
+            <nav aria-label={t('nav.mobile')} className="border-t border-line bg-ivory px-4 py-2 md:hidden">
               {NAV.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className="block border-b border-line py-3 font-serif text-lg last:border-0"
+                  className="block border-b border-line py-3 font-serif text-lg"
                 >
-                  {item.label}
+                  {t(item.key)}
                 </Link>
               ))}
               {!session?.user && (
-                <Link href="/login" onClick={() => setMenuOpen(false)} className="block py-3 font-serif text-lg">
-                  Log in or register
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="block border-b border-line py-3 font-serif text-lg"
+                >
+                  {t('account.loginOrRegister')}
                 </Link>
               )}
+              <div className="py-4">
+                <LanguageSwitcher variant="labelled" onNavigate={() => setMenuOpen(false)} />
+              </div>
             </nav>
           )}
         </header>
@@ -270,47 +297,48 @@ export default function Layout({ children, title }) {
             <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
               <div className="md:col-span-1">
                 <Logo variant="wordmark" />
-                <p className="mt-4 text-sm leading-relaxed text-stone">
-                  Authentic Ethiopian handcrafts and household essentials, delivered in Addis Ababa.
-                </p>
+                <p className="mt-4 text-sm leading-relaxed text-stone">{t('footer.tagline')}</p>
+                <div className="mt-6">
+                  <LanguageSwitcher variant="labelled" />
+                </div>
               </div>
 
               <div>
-                <h3 className="eyebrow mb-4 !font-sans">Shop</h3>
+                <h3 className="eyebrow mb-4 !font-sans">{t('footer.shop')}</h3>
                 <ul className="space-y-2 text-sm">
-                  <li><Link href="/search" className="hover:text-clay">All products</Link></li>
-                  <li><Link href="/orders" className="hover:text-clay">My orders</Link></li>
-                  <li><Link href="/profile" className="hover:text-clay">My account</Link></li>
-                  <li><Link href="/about" className="hover:text-clay">About Bazaar</Link></li>
+                  <li><Link href="/search" className="hover:text-clay">{t('footer.allProducts')}</Link></li>
+                  <li><Link href="/orders" className="hover:text-clay">{t('footer.myOrders')}</Link></li>
+                  <li><Link href="/profile" className="hover:text-clay">{t('footer.myAccount')}</Link></li>
+                  <li><Link href="/about" className="hover:text-clay">{t('footer.about')}</Link></li>
                 </ul>
               </div>
 
               <div>
-                <h3 className="eyebrow mb-4 !font-sans">How ordering works</h3>
+                <h3 className="eyebrow mb-4 !font-sans">{t('footer.how')}</h3>
                 <ol className="list-inside list-decimal space-y-2 text-sm text-stone">
-                  <li>Send an order request</li>
-                  <li>We check the goods and tell you the delivery price</li>
-                  <li>Pay cash on delivery</li>
+                  <li>{t('footer.step1')}</li>
+                  <li>{t('footer.step2')}</li>
+                  <li>{t('footer.step3')}</li>
                 </ol>
               </div>
 
               <div>
-                <h3 className="eyebrow mb-4 !font-sans">Visit or call</h3>
+                <h3 className="eyebrow mb-4 !font-sans">{t('footer.visit')}</h3>
                 <address className="space-y-2 text-sm not-italic">
                   <p className="text-stone">
-                    {SITE.addressLines.map((l) => (
+                    {(locale === 'am' ? SITE.addressLinesAm : SITE.addressLines).map((l) => (
                       <span key={l} className="block">{l}</span>
                     ))}
                   </p>
                   <p><a href={`tel:${SITE.phoneIntl}`} className="hover:text-clay">{SITE.phone}</a></p>
                   <p><a href={`mailto:${SITE.email}`} className="hover:text-clay">{SITE.email}</a></p>
-                  {SITE.hours && <p className="text-stone">{SITE.hours}</p>}
+                  {(locale === 'am' ? SITE.hoursAm || SITE.hours : SITE.hours) && (
+                    <p className="text-stone">{locale === 'am' ? SITE.hoursAm || SITE.hours : SITE.hours}</p>
+                  )}
                 </address>
               </div>
             </div>
-            <div className="border-t border-line py-4 text-center text-xs text-stone">
-              Copyright © 2026 Bazaar. Addis Ababa, Ethiopia.
-            </div>
+            <div className="border-t border-line py-4 text-center text-xs text-stone">{t('footer.copyright')}</div>
           </footer>
         )}
       </div>
