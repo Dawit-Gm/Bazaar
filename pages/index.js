@@ -1,4 +1,4 @@
-// Destination in: pages/index.js
+// Destination in : pages/index.js  (replaces the whole file)
 import React, { useContext } from 'react';
 import Layout from '../components/Layout';
 import ProductItem from '../components/ProductItem';
@@ -33,8 +33,7 @@ export default function Home({ products, categories }) {
 
   const imageUrls = [
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188827/image_65c6cce6_kn4kxl.jpg',
-      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1719910428/plastic_products_hdzp3p.jpg',
-      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188826/image_992f157c_aw7dwa.jpg',
+      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798282651/plastic_products_hdzp3p_ypwhic.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188826/image_ce957db4_ywu2td.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188827/image_e2ac4b37_flhqsx.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188828/image_d67e4a96_vmjx0r.jpg',
@@ -80,35 +79,81 @@ content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
         itemID="https://www.bazaar.et/"
         url="https://www.bazaar.et/"
       />
-      <div className="carousel-container" >
+      <h1 className="sr-only">Bazaar: Ethiopian handcrafts, souvenirs and household essentials</h1>
+
+      {/* Banner: no gap above or below the picture. Phones: full width, height set by the aspect-[3/1] value
+         on the line marked PHONE HEIGHT below (131 px on an iPhone 16). Smaller first number = taller:
+         aspect-[4/1] 98 px, aspect-[7/2] 112 px, aspect-[3/1] 131 px, aspect-[5/2] 157 px.
+         Tablet and desktop: natural height, desktop width limited by lg:max-w-[640px].
+         A blurred copy of the picture fills the desktop sides. */}
+      <section aria-label="Featured" className="mb-4 overflow-hidden rounded-lg bg-sand">
         <Carousel
           showThumbs={false}
           autoPlay
           infiniteLoop
-          interval={10000}
+          interval={6000}
           showStatus={false}
-          showIndicators={false}
-          className="custom-carousel"
+          stopOnHover
+          emulateTouch
+          renderIndicator={(onClick, isSelected, index, label) => (
+            <li
+              key={index}
+              style={{ display: 'inline-block', margin: '0 5px' }}
+            >
+              <button
+                type="button"
+                onClick={onClick}
+                aria-label={`${label} ${index + 1}`}
+                aria-current={isSelected}
+                style={{
+                  display: 'block',
+                  width: isSelected ? 22 : 9,
+                  height: 9,
+                  padding: 0,
+                  border: 0,
+                  borderRadius: 9,
+                  cursor: 'pointer',
+                  background: '#fff',
+                  opacity: isSelected ? 1 : 0.65,
+                  boxShadow: '0 0 0 1.5px rgba(28,25,23,0.45)',
+                  transition: 'width .2s',
+                }}
+              />
+            </li>
+          )}
         >
           {imageUrls.map((imageUrl, index) => (
-            <div key={index} className="carousel-item">
-              <Image 
-              src={imageUrl}
-              alt={`Bazaar — Ethiopian crafts and household products, banner ${index + 1}`}
-              width={1200}
-              height={600}
-              layout="responsive"
+            <div key={imageUrl} className="relative">
+              {/* blurred backdrop, only visible beside the picture on wide screens (decorative) */}
+              <Image
+                src={imageUrl}
+                alt=""
+                aria-hidden="true"
+                fill
+                sizes="100vw"
+                className="scale-110 object-cover opacity-70 blur-2xl"
               />
+              {/* PHONE HEIGHT: to change choose from aspect-[41/10],[4/1],[7/2],[3/1]or[5/2] on the next line; object-contain below = never crops (use object-cover to fill instead and crop the sides) */}
+              <div className="relative mx-auto aspect-[4/1] w-full sm:aspect-auto lg:max-w-[640px]">
+                <Image
+                  src={imageUrl}
+                  alt={`Bazaar: Ethiopian crafts and household products, banner ${index + 1}`}
+                  width={1200}
+                  height={600}
+                  sizes="(min-width: 1024px) 640px, 100vw"
+                  className="block h-full w-full object-contain sm:h-auto"
+                  priority={index === 0}
+                />
+              </div>
             </div>
           ))}
         </Carousel>
-      </div>
-
+      </section>
         
       <div id="grid-container">
         <div className="grid md:grid-cols-4 md:gap-5">
           {/* Categories Sidebar - Hidden on mobile, visible on md+ */}
-          <div className="hidden md:block md:col-span-1 bg-white p-4 rounded-lg shadow-sm border border-gray-100">
+          <div className="hidden self-start rounded-lg border border-line bg-white p-4 md:col-span-1 md:block">
             
             <nav className="space-y-2">
              
@@ -116,7 +161,7 @@ content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
                 <Link
                   key={category}
                   href={`/search?category=${encodeURIComponent(category)}`}
-                  className="block px-4 py-3 rounded-lg transition-colors hover:bg-gray-50 text-gray-700"
+                  className="block rounded px-4 py-3 text-sm transition-colors hover:bg-sand"
                 >
                   {category}
                 </Link>

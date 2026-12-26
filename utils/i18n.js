@@ -1,4 +1,4 @@
-// Destination in : utils/i18n.js  (new file)
+// Destination in: utils/i18n.js  (replaces the whole file)
 //
 // Tiny translation helper (no extra package).
 //   const { t, locale } = useT();
@@ -51,4 +51,30 @@ export function formatPrice(amount, locale) {
 export function localePath(path, locale) {
   if (locale !== 'am') return path;
   return path === '/' ? '/am' : `/am${path}`;
+}
+
+// ---- Product names ------------------------------------------------------------------------
+// A product has `name` (English; older products may hold "English name + Amharic name" in one
+// text) and an optional `nameAm`. These helpers pick what to show for the visitor's language.
+const hasLatin = (s) => /\p{Script=Latin}/u.test(s);
+const hasEthiopic = (s) => /\p{Script=Ethiopic}/u.test(s);
+const KEEP = '\\d\\s!"#$%&\'()*+,\\-./:;<=>?@[\\]^_`{|}~';
+const pick = (name, script) => (name.match(new RegExp(`[\\p{Script=${script}}${KEEP}]`, 'gu')) || []).join('').trim();
+
+/** { title, subtitle }: the main name and, when both languages exist, the other one beneath it. */
+export function productNames(product, locale) {
+  const name = String((product && product.name) || '').trim();
+  const nameAm = String((product && product.nameAm) || '').trim();
+  const en = hasLatin(name) ? pick(name, 'Latin') : '';
+  const am = nameAm || (hasEthiopic(name) ? pick(name, 'Ethiopic') : '');
+  if (locale === 'am') {
+    return { title: am || en || name, subtitle: am && en ? en : '' };
+  }
+  return { title: en || am || name, subtitle: en && am ? am : '' };
+}
+
+/** Description in the visitor's language, falling back to English. */
+export function productDescription(product, locale) {
+  const am = String((product && product.descriptionAm) || '').trim();
+  return locale === 'am' && am ? am : (product && product.description) || '';
 }

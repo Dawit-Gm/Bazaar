@@ -1,12 +1,33 @@
 // Destination in: components/TawkTo.js  (replaces the whole file)
 //
-// Mounted ONCE, in pages/_app.js (it must NOT also be in Layout.js: a second copy inserted the
-// chat script twice, and mounting it per page reloaded the widget on every navigation).
+// Mounted ONCE, in pages/_app.js (it must NOT also be in Layout.js).
 // It hides itself on /admin pages.
+//
+// Fix: "Socket server did not execute the callback for setAttributes".
+// Cause: the visitor info was re-sent every time the session object changed. NextAuth refreshes the
+// session whenever the browser window regains focus (for example after the file-picker closes), so
+// setAttributes ran again and again, and chat's socket sometimes does not answer a repeated call.
+// Now: it is sent only when name/email really change, with a callback, inside try/catch.
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import LoginModal from './LoginModal';
+
+// Sends visitor info to Tawk.to at most once per distinct name+email.
+function sendVisitor(lastSentRef, name, email) {
+  const api = typeof window !== 'undefined' ? window.Tawk_API : null;
+  if (!api || typeof api.setAttributes !== 'function') return;
+  const key = `${name}|${email}`;
+  if (lastSentRef.current === key) return;
+  lastSentRef.current = key;
+  try {
+    api.setAttributes({ name, email }, function () {
+      /* callback is required by Tawk.to; errors are ignored on purpose (chat info is not critical) */
+    });
+  } catch {
+    /* never let the chat widget break the page */
+  }
+}
 
 const TawkTo = () => {
   const { data: session, status } = useSession();
@@ -14,16 +35,22 @@ const TawkTo = () => {
   const [showLogin, setShowLogin] = useState(false);
   const isAdminPath = router.pathname.startsWith('/admin');
 
+  const userName = session?.user?.name || 'Bazaar Customer';
+  const userEmail = session?.user?.email || '';
+  const authed = status === 'authenticated' && !!session?.user;
+
   // The chat callbacks below live as long as the page, so they read the LATEST values from refs
   const statusRef = useRef(status);
-  const sessionRef = useRef(session);
+  const visitorRef = useRef({ authed, userName, userEmail });
   const adminRef = useRef(isAdminPath);
+  const lastSentRef = useRef('');
   useEffect(() => {
     statusRef.current = status;
-    sessionRef.current = session;
-  }, [status, session]);
+    visitorRef.current = { authed, userName, userEmail };
+  }, [status, authed, userName, userEmail]);
 
-  // Inject tawk.to once
+  // Inject tawk.to once. The script is intentionally NOT removed on cleanup: removing it and adding
+  // it again (React strict mode in dev does exactly that) loads the chat twice.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (document.getElementById('tawk-to-script')) return;
@@ -40,13 +67,8 @@ const TawkTo = () => {
     window.Tawk_LoadStart = new Date();
 
     window.Tawk_API.onLoad = function () {
-      const user = sessionRef.current?.user;
-      if (user && window.Tawk_API.setAttributes) {
-        window.Tawk_API.setAttributes({
-          name: user.name || 'Bazaar Customer',
-          email: user.email || '',
-        });
-      }
+      const v = visitorRef.current;
+      if (v.authed) sendVisitor(lastSentRef, v.userName, v.userEmail);
       if (adminRef.current && window.Tawk_API.hideWidget) window.Tawk_API.hideWidget();
     };
 
@@ -67,11 +89,6 @@ const TawkTo = () => {
 
     const firstScript = document.getElementsByTagName('script')[0];
     firstScript.parentNode.insertBefore(script, firstScript);
-
-    return () => {
-      const existing = document.getElementById('tawk-to-script');
-      if (existing) existing.remove();
-    };
   }, []); // Load once
 
   // Hide the chat bubble on admin pages, show it again elsewhere
@@ -83,17 +100,12 @@ const TawkTo = () => {
     else api.showWidget?.();
   }, [isAdminPath]);
 
-  // Update tawk.to visitor info when the user logs in after the script is loaded
+  // Update visitor info when the user logs in after the script has loaded.
+  // Depends on plain strings (not the session object), so a focus refresh does not re-run it.
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (status !== 'authenticated' || !session?.user) return;
-    if (!window.Tawk_API?.setAttributes) return;
-
-    window.Tawk_API.setAttributes({
-      name: session.user.name || 'Bazaar Customer',
-      email: session.user.email || '',
-    });
-  }, [status, session]);
+    if (!authed) return;
+    sendVisitor(lastSentRef, userName, userEmail);
+  }, [authed, userName, userEmail]);
 
   return <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} />;
 };

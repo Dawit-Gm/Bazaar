@@ -1,34 +1,11 @@
-{/*import mongoose from "mongoose";
-
-const productSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true },
-    slug: { type: String, required: true, unique: true },
-    category: { type: String, required: true },
-    location: { type: String, required: false },
-    image:  [ String ],
-    price: { type: String, required: true },
-    brand: { type: String, required: true },
-    //numberOfViews: { type: Number, required: true, default: 0 },
-    countInStock: { type: Number, required: true, default: 0 },
-    description: { type: String, required: true },
-    
-  },
-  {
-    timestamps: true,
-  }
-);
-
-const Product =
-  mongoose.models.Product || mongoose.model("Product", productSchema);
-export default Product;*/}
-
-
+// Destination in your repo: models/Product.js  (replaces the whole file)
 import mongoose from "mongoose";
 
 const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
+    // Optional Amharic name and description, shown on the Amharic version of the site
+    nameAm: { type: String, trim: true, maxlength: 200 },
     slug: { type: String, required: true, unique: true },
     category: { type: String, required: true },
     location: { type: String, required: false },
@@ -38,6 +15,7 @@ const productSchema = new mongoose.Schema(
     //numberOfViews: { type: Number, required: true, default: 0 },
     countInStock: { type: Number, required: true, default: 0, min: 0 },
     description: { type: String, required: true },
+    descriptionAm: { type: String, trim: true, maxlength: 5000 },
   },
   {
     timestamps: true,

@@ -34,6 +34,8 @@ function validate(body, currentSlug) {
   const brand = str(b.brand, 100);
   const location = str(b.location, 200);
   const description = str(b.description, 5000);
+  const nameAm = str(b.nameAm, 200); // optional
+  const descriptionAm = str(b.descriptionAm, 5000); // optional
   const blank = (v) => v === '' || v === null || v === undefined; // Number('') would be 0
   const price = blank(b.price) ? NaN : Number(b.price);
   const countInStock = blank(b.countInStock) ? NaN : Number(b.countInStock);
@@ -50,7 +52,7 @@ function validate(body, currentSlug) {
   }
   if (!image) return { error: 'Add 1-10 image links (https://... or /images/...) separated by commas' };
 
-  return { data: { name, slug, category, brand, location, description, price, countInStock, image } };
+  return { data: { name, nameAm, slug, category, brand, location, description, descriptionAm, price, countInStock, image } };
 }
 
 export default async function handler(req, res) {

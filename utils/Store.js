@@ -23,6 +23,7 @@ function slim(item) {
     _id: item._id,
     slug: item.slug,
     name: item.name,
+    nameAm: typeof item.nameAm === 'string' ? item.nameAm : '', // optional, for the Amharic site
     price: Number(item.price) || 0,
     image: first ? [first] : [],
     countInStock: Number(item.countInStock) || 0,

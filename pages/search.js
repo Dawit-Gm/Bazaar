@@ -1,4 +1,4 @@
-// Destination in: pages/search.js
+// Destination in: pages/search.js  (replaces the whole file)
 import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -71,6 +71,7 @@ export default function Search(props) {
           _id: product._id,
           slug: product.slug,
           name: product.name,
+          nameAm: product.nameAm || '',
           price: data.price,
           image: Array.isArray(product.image) ? product.image.slice(0, 1) : [], // small cookie
           countInStock: data.countInStock,
@@ -224,7 +225,12 @@ function buildFilters(query) {
   const price = parsePrice(str(query.price, 20));
   return {
     ...(searchQuery && searchQuery !== 'all'
-      ? { name: { $regex: escapeRegex(searchQuery), $options: 'i' } }
+      ? {
+          $or: [
+            { name: { $regex: escapeRegex(searchQuery), $options: 'i' } },
+            { nameAm: { $regex: escapeRegex(searchQuery), $options: 'i' } },
+          ],
+        }
       : {}),
     ...(category && category !== 'all' ? { category } : {}),
     ...(brand && brand !== 'all' ? { brand } : {}),
@@ -257,7 +263,7 @@ export async function getServerSideProps({ query, res }) {
 
   const productDocs = await Product.find(
     filters,
-    'name slug category brand price image countInStock createdAt updatedAt'
+    'name nameAm slug category brand price image countInStock createdAt updatedAt'
   )
     .sort(sort)
     .skip((page - 1) * PAGE_SIZE)

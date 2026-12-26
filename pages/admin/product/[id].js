@@ -1,4 +1,4 @@
-// Destination in: pages/admin/product/[id].js
+// Destination in: pages/admin/product/[id].js  (replaces the whole file)
 import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -73,6 +73,7 @@ export default function AdminProductEditScreen() {
         const { data } = await axios.get(`/api/admin/products/${productId}`);
         dispatch({ type: 'FETCH_SUCCESS' });
         setValue('name', data.name);
+        setValue('nameAm', data.nameAm || '');
         setValue('slug', data.slug);
         setValue('price', data.price);
         setValue('location', data.location);
@@ -81,6 +82,7 @@ export default function AdminProductEditScreen() {
         setValue('brand', data.brand);
         setValue('countInStock', data.countInStock);
         setValue('description', data.description);
+        setValue('descriptionAm', data.descriptionAm || '');
       } catch (err) {
         dispatch({ type: 'FETCH_FAIL', payload: getError(err) });
       }
@@ -104,18 +106,34 @@ export default function AdminProductEditScreen() {
 
     try {
       dispatch({ type: 'UPLOAD_REQUEST' });
-      const { data: sign } = await axios.post('/api/admin/cloudinary-sign');
 
+      // Step 1: ask our own server for permission to upload (admin only)
+      let sign;
+      try {
+        ({ data: sign } = await axios.post('/api/admin/cloudinary-sign'));
+      } catch (err) {
+        throw new Error(`Upload permission failed (${err.response?.status || 'no response'}): ${getError(err)}`);
+      }
+
+      // Step 2: send the picture straight to Cloudinary
+      const cloudName = sign.cloudName || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
+      const apiKey = sign.apiKey || process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY;
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('api_key', process.env.NEXT_PUBLIC_CLOUDINARY_API_KEY);
+      formData.append('api_key', apiKey);
       formData.append('timestamp', sign.timestamp);
       formData.append('signature', sign.signature);
       formData.append('folder', sign.folder);
       formData.append('allowed_formats', sign.allowed_formats);
 
-      const url = `https://api.cloudinary.com/v1_1/${process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}/image/upload`;
-      const { data } = await axios.post(url, formData);
+      let data;
+      try {
+        ({ data } = await axios.post(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, formData));
+      } catch (err) {
+        // Cloudinary puts its reason in data.error.message (for example "Invalid Signature ...")
+        const reason = err.response?.data?.error?.message || err.message;
+        throw new Error(`Cloudinary refused the upload (${err.response?.status || 'no response'}): ${reason}`);
+      }
 
       const current = getValues('image');
       const list = (Array.isArray(current) ? current : String(current || '').split(','))
@@ -133,6 +151,7 @@ export default function AdminProductEditScreen() {
 
   const submitHandler = async ({
     name,
+    nameAm,
     slug,
     price,
     category,
@@ -141,11 +160,13 @@ export default function AdminProductEditScreen() {
     brand,
     countInStock,
     description,
+    descriptionAm,
   }) => {
     try {
       dispatch({ type: 'UPDATE_REQUEST' });
       await axios.put(`/api/admin/products/${productId}`, {
         name,
+        nameAm,
         slug,
         price,
         category,
@@ -154,6 +175,7 @@ export default function AdminProductEditScreen() {
         brand,
         countInStock,
         description,
+        descriptionAm,
       });
       dispatch({ type: 'UPDATE_SUCCESS' });
       toast.success('Product updated successfully');
@@ -210,6 +232,13 @@ export default function AdminProductEditScreen() {
                 {errors.name && (
                   <div className="text-red-500">{errors.name.message}</div>
                 )}
+              </div>
+              <div className="mb-4">
+                <label htmlFor="nameAm">Name in Amharic (optional)</label>
+                <input type="text" lang="am" className="w-full" id="nameAm" placeholder="የምርቱ ስም" {...register('nameAm')} />
+                <p className="mt-1 text-sm text-stone">
+                  Write the English name above and the Amharic name here. Shown when a visitor uses the Amharic site.
+                </p>
               </div>
               <div className="mb-4">
                 <label htmlFor="slug">Slug</label>
@@ -342,6 +371,10 @@ export default function AdminProductEditScreen() {
                     {errors.description.message}
                   </div>
                 )}
+              </div>
+              <div className="mb-4">
+                <label htmlFor="descriptionAm">Description in Amharic (optional)</label>
+                <textarea lang="am" rows={4} className="w-full" id="descriptionAm" placeholder="የምርቱ መግለጫ" {...register('descriptionAm')} />
               </div>
               <div className="mb-4">
                 <button disabled={loadingUpdate} className="primary-button">

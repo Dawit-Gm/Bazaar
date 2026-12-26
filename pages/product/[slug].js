@@ -1,4 +1,4 @@
-// Destination in: pages/product/[slug].js
+// Destination in: pages/product/[slug].js  (replaces the whole file)
 import axios from 'axios';
 import Head from 'next/head';
 import Image from 'next/image';
@@ -10,6 +10,7 @@ import Layout from '../../components/Layout';
 import Product from '../../models/Product';
 import db from '../../utils/db';
 import { Store } from '../../utils/Store';
+import { useT, formatPrice, productNames, productDescription } from '../../utils/i18n';
 import { SITE_URL } from '../../utils/site';
 
 import '@fortawesome/fontawesome-free/css/all.css';
@@ -17,16 +18,10 @@ import { BsPhoneVibrate } from 'react-icons/bs';
 import { DefaultSeo } from 'next-seo';
 
 
-// Helper function to split name into English and Amharic parts
-const splitBilingualName = (name) => {
-  const englishPart = name.match(/[\p{Script=Latin}\d\s!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~]/gu)?.join('')?.trim() || '';
-  const amharicPart = name.match(/[\p{Script=Ethiopic}\d\s!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~]/gu)?.join('')?.trim() || '';
-  return { englishPart, amharicPart };
-};
-
 export default function ProductScreen({ product }) {
   // `product` is never null here: getServerSideProps returns notFound (a real 404) instead.
-  const { englishPart, amharicPart } = splitBilingualName(product.name);
+  const { t, locale } = useT();
+  const { title, subtitle } = productNames(product, locale);
 
   const allImages = Array.isArray(product.image) ? product.image.filter(Boolean) : [];
   const [currentMainImage, setMainImage] = useState(allImages[0] || null);
@@ -73,6 +68,7 @@ export default function ProductScreen({ product }) {
           _id: product._id,
           slug: product.slug,
           name: product.name,
+          nameAm: product.nameAm || '',
           price: data.price,
           image: allImages.slice(0, 1), // keep the cart cookie small (4 KB limit)
           countInStock: data.countInStock,
@@ -115,14 +111,14 @@ export default function ProductScreen({ product }) {
       </Head>
 
       <div className="mt-0 mb-3">
-        <Link href="/">Back to Products</Link>
+        <Link href="/">{t('product.back')}</Link>
       </div>
       <div className="grid md:grid-cols-2 md:gap-5">
         <div className="md:col-span-1 ">
           {currentMainImage && (
             <Image
               src={currentMainImage}
-              alt={product.name}
+              alt={title}
               width={650}
               height={450}
               sizes="100vw"
@@ -134,7 +130,7 @@ export default function ProductScreen({ product }) {
               <Image
                 key={index}
                 src={img}
-                alt={product.name}
+                alt={title}
                 width={90}
                 height={90}
                 sizes="100vw"
@@ -150,23 +146,19 @@ export default function ProductScreen({ product }) {
         <div style={{ marginTop: '5px', marginLeft: '0px' }}>
           <ul>
             <li>
-              {englishPart && (
-                <h1 className="text-lg" style={{ margin: 0 }}>{englishPart}</h1>
-              )}
-              {amharicPart && (
-                <p style={{ margin: '0 0 0 0', fontSize: '1.125rem', color: '#374151' }}>{amharicPart}</p>
-              )}
+              <h1 className="text-2xl" style={{ margin: 0 }}>{title}</h1>
+              {subtitle && <p className="mt-1 text-lg text-stone">{subtitle}</p>}
             </li>
-            <li>Price:&nbsp;&nbsp;ETB&nbsp;{product.price}</li>
-            <li>Category: {product.category}</li>
-            <li>Brand: {product.brand}</li>
-            <li>Location: {product.location}</li>
-            <li>Status: {inStock ? 'In stock' : 'Unavailable'}</li>
-            <li>Description: {product.description}</li>
+            <li>{t('product.price')}: {formatPrice(product.price, locale)}</li>
+            <li>{t('product.category')}: {product.category}</li>
+            <li>{t('product.brand')}: {product.brand}</li>
+            <li>{t('product.location')}: {product.location}</li>
+            <li>{t('product.status')}: {inStock ? t('product.inStock') : t('product.unavailable')}</li>
+            <li>{t('product.description')}: {productDescription(product, locale)}</li>
           </ul>
           <div style={{ display: 'flex' }}>
             <button className="primary-button" onClick={addToCartHandler}>
-              Add to cart
+              {t('product.add')}
             </button>
 
             <a href="tel:0977757992" className="primary-button">

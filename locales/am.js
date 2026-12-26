@@ -1,4 +1,4 @@
-// Destination in : locales/am.js  (new file)
+// Destination in: locales/am.js  (replaces the whole file)
 //
 // Amharic strings. Keep the same keys as locales/en.js (run: npm run check:i18n).
 // NOTE: please have a native speaker review this file before launch.
@@ -53,6 +53,23 @@ module.exports = {
     remove: '{name}ን አስወግድ',
     outOfStock: 'ይቅርታ፣ ዕቃው አልቋል',
     updateFailed: 'ጋሪውን ማዘመን አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+  },
+  product: {
+    soldOut: 'አልቋል',
+    isNew: 'አዲስ',
+    onlyLeft: '{count} ብቻ ቀርተዋል',
+    quickAdd: 'ወደ ጋሪ ጨምር',
+    inStock: 'አለ',
+    unavailable: 'የለም',
+    price: 'ዋጋ',
+    category: 'ምድብ',
+    brand: 'ብራንድ',
+    location: 'ቦታ',
+    status: 'ሁኔታ',
+    description: 'መግለጫ',
+    back: 'ወደ ምርቶች ተመለስ',
+    add: 'ወደ ጋሪ ጨምር',
+    call: 'ይደውሉ',
   },
   logo: {
     tagline: 'የኢትዮጵያ የእጅ ሥራዎች',

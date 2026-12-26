@@ -1,9 +1,10 @@
-// Destination in: pages/cart.js
+// Destination in: pages/cart.js  (replaces the whole file)
 import Image from 'next/image';
 import Link from 'next/link';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import XCircleIcon from '@heroicons/react/24/outline/XCircleIcon';
 import Layout from '../components/Layout';
+import { useLocale, productNames } from '../utils/i18n';
 import { Store } from '../utils/Store';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
@@ -25,6 +26,7 @@ const newKey = () =>
     : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 
 function CartScreen() {
+  const locale = useLocale();
   const { state, dispatch } = useContext(Store);
   const {
     cart: { cartItems },
@@ -170,7 +172,7 @@ function CartScreen() {
                         {item.image?.[0] && (
                           <Image
                             src={item.image[0]}
-                            alt={item.name}
+                            alt={productNames(item, locale).title}
                             width={50}
                             height={50}
                             style={{
@@ -179,7 +181,7 @@ function CartScreen() {
                             }}
                           ></Image>
                         )}
-                        {item.name}
+                        {productNames(item, locale).title}
                       </Link>
                     </td>
                     <td className="p-5 text-right">

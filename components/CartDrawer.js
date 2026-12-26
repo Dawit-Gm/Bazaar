@@ -10,7 +10,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { XMarkIcon, MinusIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { Store } from '../utils/Store';
-import { useT, formatPrice } from '../utils/i18n';
+import { useT, formatPrice, productNames } from '../utils/i18n';
 
 export default function CartDrawer({ open, onClose }) {
   const { state, dispatch } = useContext(Store);
@@ -92,6 +92,7 @@ export default function CartDrawer({ open, onClose }) {
             <ul className="flex-1 divide-y divide-line overflow-y-auto px-5">
               {cartItems.map((item) => {
                 const max = item.countInStock || item.quantity;
+                const itemName = productNames(item, locale).title;
                 return (
                   <li key={item.slug} className="flex gap-4 py-4">
                     <Link
@@ -100,12 +101,12 @@ export default function CartDrawer({ open, onClose }) {
                       className="relative block h-24 w-20 flex-none overflow-hidden rounded bg-sand"
                     >
                       {item.image?.[0] && (
-                        <Image src={item.image[0]} alt={item.name} fill sizes="80px" className="object-cover" />
+                        <Image src={item.image[0]} alt={itemName} fill sizes="80px" className="object-cover" />
                       )}
                     </Link>
                     <div className="flex min-w-0 flex-1 flex-col">
                       <Link href={`/product/${item.slug}`} onClick={onClose} className="line-clamp-2 font-serif leading-snug">
-                        {item.name}
+                        {itemName}
                       </Link>
                       <p className="mt-1 text-sm tabular-nums text-stone">{formatPrice(item.price, locale)}</p>
                       <div className="mt-auto flex items-center justify-between pt-2">
@@ -129,7 +130,7 @@ export default function CartDrawer({ open, onClose }) {
                           </button>
                         </div>
                         <button
-                          aria-label={t('cart.remove', { name: item.name })}
+                          aria-label={t('cart.remove', { name: itemName })}
                           onClick={() => dispatch({ type: 'CART_REMOVE_ITEM', payload: item })}
                           className="p-2 text-stone hover:text-danger"
                         >

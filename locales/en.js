@@ -1,4 +1,4 @@
-// Destination in: locales/en.js  (new file)
+// Destination in: locales/en.js  (replaces the whole file)
 //
 // English strings. Every key here must also exist in locales/am.js (run: npm run check:i18n).
 // Use {name} for values that are filled in, e.g. t('cart.open', { count: 3 }).
@@ -54,6 +54,23 @@ module.exports = {
     remove: 'Remove {name}',
     outOfStock: 'Sorry. Product is out of stock',
     updateFailed: 'Could not update the cart. Please try again.',
+  },
+  product: {
+    soldOut: 'Sold out',
+    isNew: 'New',
+    onlyLeft: 'Only {count} left',
+    quickAdd: 'Quick add',
+    inStock: 'In stock',
+    unavailable: 'Unavailable',
+    price: 'Price',
+    category: 'Category',
+    brand: 'Brand',
+    location: 'Location',
+    status: 'Status',
+    description: 'Description',
+    back: 'Back to products',
+    add: 'Add to cart',
+    call: 'Call',
   },
   logo: {
     tagline: 'Ethiopian crafts',
