@@ -32,15 +32,11 @@ export default function Home({ products, categories }) {
   };
 
   const imageUrls = [
-      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188827/image_65c6cce6_kn4kxl.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798282651/plastic_products_hdzp3p_ypwhic.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188826/image_ce957db4_ywu2td.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188827/image_e2ac4b37_flhqsx.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188828/image_d67e4a96_vmjx0r.jpg',
-      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188828/image_f50c58f6_dhcknr.jpg',
-     'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188829/image_9aabdd89_ov9fad.jpg',
-     'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188829/image_91b5179d_uczebq.jpg',
-    
+      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188828/image_f50c58f6_dhcknr.jpg',  
   ];
 
   return (
