@@ -1,3 +1,4 @@
+// Destination in : pages/admin/products.js  (replaces the whole file)
 import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -28,9 +29,11 @@ function reducer(state, action) {
       return { ...state, loadingDelete: false };
     case 'DELETE_RESET':
       return { ...state, loadingDelete: false, successDelete: false };
+    case 'REORDER':
+      return { ...state, products: action.payload };
 
     default:
-      state;
+      return state;
   }
 }
 export default function AdminProdcutsScreen() {
@@ -79,6 +82,22 @@ export default function AdminProdcutsScreen() {
     }
   }, [successDelete]);
 
+  // Move one product: 'top', 'up' or 'down'. The whole list is saved in the new order.
+  const moveHandler = async (index, where) => {
+    const target = where === 'top' ? 0 : where === 'up' ? index - 1 : index + 1;
+    if (target < 0 || target >= products.length || target === index) return;
+    const next = [...products];
+    const [item] = next.splice(index, 1);
+    next.splice(target, 0, item);
+    dispatch({ type: 'REORDER', payload: next }); // show it at once
+    try {
+      await axios.put('/api/admin/products/reorder', { ids: next.map((p) => p._id) });
+    } catch (err) {
+      dispatch({ type: 'REORDER', payload: products }); // put it back
+      toast.error(getError(err));
+    }
+  };
+
   const deleteHandler = async (productId) => {
     if (!window.confirm('Are you sure?')) {
       return;
@@ -118,7 +137,10 @@ export default function AdminProdcutsScreen() {
         
       <div className="overflow-x-auto md:col-span-3">
           <div className="flex justify-between">
-            <h1 className="mb-4 text-xl">Products</h1>
+            <div>
+              <h1 className="mb-1 text-xl">Products</h1>
+              <p className="mb-4 text-sm text-stone">The shop shows products in this order. Use Top / arrows to arrange.</p>
+            </div>
             {loadingDelete && <div>Deleting item...</div>}
             <button
               disabled={loadingCreate}
@@ -137,22 +159,55 @@ export default function AdminProdcutsScreen() {
               <table className="min-w-full">
                 <thead className="border-b">
                   <tr>
-                    <th className="px-5 text-left">ID</th>
+                    <th className="px-5 text-left">#</th>
                     <th className="p-5 text-left">NAME</th>
                     <th className="p-5 text-left">PRICE</th>
                     <th className="p-5 text-left">CATEGORY</th>
                     <th className="p-5 text-left">COUNT</th>
+                    <th className="p-5 text-left">ORDER</th>
                     <th className="p-5 text-left">ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map((product) => (
+                  {products.map((product, index) => (
                     <tr key={product._id} className="border-b">
-                      <td className=" p-5 ">{product._id.substring(20, 24)}</td>
+                      <td className=" p-5 ">{index + 1}</td>
                       <td className=" p-5 ">{product.name}</td>
-                      <td className=" p-5 ">${product.price}</td>
+                      <td className=" p-5 ">ETB {product.price}</td>
                       <td className=" p-5 ">{product.category}</td>
                       <td className=" p-5 ">{product.countInStock}</td>
+                      <td className=" p-5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          className="default-button"
+                          onClick={() => moveHandler(index, 'top')}
+                          disabled={index === 0}
+                          title="Move to the very top"
+                          aria-label="Move to top"
+                        >
+                          Top
+                        </button>
+                        &nbsp;
+                        <button
+                          type="button"
+                          className="default-button"
+                          onClick={() => moveHandler(index, 'up')}
+                          disabled={index === 0}
+                          aria-label="Move up"
+                        >
+                          &uarr;
+                        </button>
+                        &nbsp;
+                        <button
+                          type="button"
+                          className="default-button"
+                          onClick={() => moveHandler(index, 'down')}
+                          disabled={index === products.length - 1}
+                          aria-label="Move down"
+                        >
+                          &darr;
+                        </button>
+                      </td>
                       <td className=" p-5 ">
                         <Link
                           href={`/admin/product/${product._id}`}

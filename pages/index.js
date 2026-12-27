@@ -1,4 +1,4 @@
-// Destination in : pages/index.js  (replaces the whole file)
+// Destination in: pages/index.js  (replaces the whole file)
 import React, { useContext } from 'react';
 import Layout from '../components/Layout';
 import ProductItem from '../components/ProductItem';
@@ -190,7 +190,7 @@ content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
 
 export async function getServerSideProps() {
   await db.connect();
-  const products = await Product.find().lean();
+  const products = await Product.find().sort({ sortOrder: 1, createdAt: -1, _id: -1 }).lean();
   const categories = await Product.distinct('category');
   await db.disconnect();
 

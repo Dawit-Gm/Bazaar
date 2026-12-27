@@ -1,4 +1,4 @@
-// Destination in: pages/api/admin/products/index.js  (replaces the whole file; it currently holds the wrong code)
+// Destination in: pages/api/admin/products/index.js  (replaces the whole file)
 //
 // Admin product list (GET) and "new product" (POST). Every request re-checks the admin flag
 // in the database through requireAdmin. The detailed edit / delete handler lives in
@@ -23,7 +23,10 @@ const handler = async (req, res) => {
 // Creates a placeholder product; the admin then fills it in on the edit page.
 const postHandler = async (req, res) => {
   await db.connect();
+  // A new product goes to the END of the arranged list (you can move it up afterwards)
+  const last = await Product.findOne().sort({ sortOrder: -1 }).select('sortOrder').lean();
   const newProduct = new Product({
+    sortOrder: (last && Number.isFinite(last.sortOrder) ? last.sortOrder : 0) + 1,
     name: 'sample name',
     slug: 'sample-name-' + Date.now(),
     image: ['/images/shirt1.jpg'],
@@ -41,7 +44,7 @@ const postHandler = async (req, res) => {
 
 const getHandler = async (req, res) => {
   await db.connect();
-  const products = await Product.find({}).sort({ createdAt: -1 }).lean();
+  const products = await Product.find({}).sort({ sortOrder: 1, createdAt: -1, _id: -1 }).lean();
   res.send(products);
 };
 

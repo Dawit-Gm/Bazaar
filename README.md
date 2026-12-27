@@ -111,7 +111,8 @@ Rules enforced on the server:
 | `image` | array of URLs |
 | `price` | `Number`, ETB, `min: 0` |
 | `countInStock` | `Number`, `min: 0` |
-| Indexes | `{category, createdAt}`, `{brand}`, `{price}`, `{createdAt}` |
+| `sortOrder` | `Number`, smaller = shown first on the home page and in default search. Set from Admin > Products; products without a value (older ones) come first, newest first, until you arrange them. New products are appended to the end |
+| Indexes | `{category, createdAt}`, `{brand}`, `{price}`, `{createdAt}`, `{sortOrder, createdAt}` |
 
 **Order** (`models/Order.js`)
 
@@ -146,6 +147,7 @@ Auth column: **public** = no sign-in, **user** = signed-in customer, **admin** =
 | `/api/admin/orders` | GET | admin | Order list with per-status counts, paginated |
 | `/api/admin/orders/[id]` | GET/PUT | admin | Read an order; quote, confirm, dispatch, deliver, cancel |
 | `/api/admin/products` | GET/POST | admin | List / create products |
+| `/api/admin/products/reorder` | PUT | admin | Save the arranged order: body `{ ids: [...] }` from first to last |
 | `/api/admin/products/[id]` | GET/PUT/DELETE | admin | Read, validated update, delete |
 | `/api/admin/users` | GET | admin | List users |
 | `/api/admin/users/[id]` | GET/PUT/DELETE | admin | Read a user (no password), update `name` / `isAdmin` / confirm the email by hand, delete. You cannot demote or delete yourself, and an admin must lose admin rights before being deleted |
@@ -223,6 +225,8 @@ An "editorial bazaar" look: warm ivory paper, ink text, one clay accent, serif h
 ## Admin: products, images and users
 
 **Product images.** On `/admin/product/[id]` the "Upload picture" button sends the file straight from the browser to Cloudinary (it never passes through our server), using a signature from `/api/admin/cloudinary-sign`. The returned `https://res.cloudinary.com/...` link is added to the product's `image` list; the product only stores that link, and customers load the picture from Cloudinary's CDN. **Press Update to save the product** after uploading. Upload errors name the failing step (signature or Cloudinary) and the reason. If uploads fail with a 401, check `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY` and `CLOUDINARY_SECRET` against the Cloudinary dashboard, then restart `npm run dev` or redeploy (`NEXT_PUBLIC_*` values are fixed at build time).
+
+**Product order.** `/admin/products` is shown in the same order customers see. **Top**, **↑** and **↓** move a product and save the whole list at once (`/api/admin/products/reorder`). The home page and the default "featured" search sort use this order; the "newest", "lowest price" and "highest price" search sorts ignore it.
 
 **Product text.** The same page has optional Amharic name and description fields (see [Languages](#languages-amharic-and-english)).
 

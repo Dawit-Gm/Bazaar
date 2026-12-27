@@ -240,7 +240,7 @@ function buildFilters(query) {
 
 // _id is a tie-breaker so pages never repeat or skip products
 const SORTS = {
-  featured: { createdAt: -1, _id: -1 },
+  featured: { sortOrder: 1, createdAt: -1, _id: -1 }, // the order you set in Admin > Products
   newest: { createdAt: -1, _id: -1 },
   lowest: { price: 1, _id: 1 },
   highest: { price: -1, _id: -1 },
