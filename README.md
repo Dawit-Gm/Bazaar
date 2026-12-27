@@ -1,4 +1,4 @@
-<!-- Destination in: README.md  (replaces the whole file) -->
+<!-- Destination in : README.md  (replaces the whole file) -->
 # Bazaar
 
 **Bazaar** ([www.bazaar.et](https://www.bazaar.et)) is an Ethiopian online shop for authentic handcrafts, souvenirs and household essentials, priced in ETB with delivery in Addis Ababa. Customers send an **order request**; the shop confirms the goods, quotes the delivery price, and the order is paid in cash on delivery.
@@ -208,7 +208,7 @@ An "editorial bazaar" look: warm ivory paper, ink text, one clay accent, serif h
 - **Fonts** (`pages/_app.js`, self-hosted by `next/font`): Fraunces (headings), Inter (body), with Noto Serif/Sans Ethiopic as fallbacks so Amharic text matches the Latin fonts. If a build ever fails on a font name, remove that single font line.
 - **Global styles** (`styles/globals.css`) keep the legacy class names used by older pages (`primary-button`, `default-button`, `card`, `alert-error`) and restyle them, so admin and account pages follow the new look without being rewritten. Use `/* */` comments only: a `//` line breaks the CSS build.
 - **Brand:** `components/Logo.js` (arch "B"), `public/site.webmanifest`. Shop contact details (phone, address, opening hours) are edited in one place: `components/siteInfo.js` (an empty `hours` hides that line).
-- **Home banner** (`pages/index.js`): phone height is the `aspect-[...]` value on the line marked `PHONE HEIGHT`; on desktop the width is limited by `lg:max-w-[640px]`. Best banner files are all the same size and ratio (for example 1500 x 500, 3:1).
+- **Home banner** (`pages/index.js`): phone height is the `aspect-[...]` value on the line marked `PHONE HEIGHT`; on desktop the width is limited by `lg:max-w-[900px]`. Best banner files are all the same size and ratio (for example 1500 x 500, 3:1).
 
 ## Languages: Amharic and English
 

@@ -32,11 +32,16 @@ export default function Home({ products, categories }) {
   };
 
   const imageUrls = [
-      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798282651/plastic_products_hdzp3p_ypwhic.jpg',
+      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188827/image_65c6cce6_kn4kxl.jpg',
+      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1719910428/plastic_products_hdzp3p.jpg',
+      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188826/image_992f157c_aw7dwa.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188826/image_ce957db4_ywu2td.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188827/image_e2ac4b37_flhqsx.jpg',
       'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188828/image_d67e4a96_vmjx0r.jpg',
-      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188828/image_f50c58f6_dhcknr.jpg',  
+      'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188828/image_f50c58f6_dhcknr.jpg',
+     'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188829/image_9aabdd89_ov9fad.jpg',
+     'https://res.cloudinary.com/dxxzqmxu5/image/upload/v1798188829/image_91b5179d_uczebq.jpg',
+    
   ];
 
   return (
@@ -80,7 +85,7 @@ content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
       {/* Banner: no gap above or below the picture. Phones: full width, height set by the aspect-[3/1] value
          on the line marked PHONE HEIGHT below (131 px on an iPhone 16). Smaller first number = taller:
          aspect-[4/1] 98 px, aspect-[7/2] 112 px, aspect-[3/1] 131 px, aspect-[5/2] 157 px.
-         Tablet and desktop: natural height, desktop width limited by lg:max-w-[640px].
+         Tablet and desktop: natural height, desktop width limited by lg:max-w-[900px].
          A blurred copy of the picture fills the desktop sides. */}
       <section aria-label="Featured" className="mb-4 overflow-hidden rounded-lg bg-sand">
         <Carousel
@@ -129,14 +134,14 @@ content: 'LQcA8czKq5n5r2DX8Guc5WMUllIzRZQU3q2JA3ywvII',
                 sizes="100vw"
                 className="scale-110 object-cover opacity-70 blur-2xl"
               />
-              {/* PHONE HEIGHT: to change choose from aspect-[41/10],[4/1],[7/2],[3/1]or[5/2] on the next line; object-contain below = never crops (use object-cover to fill instead and crop the sides) */}
-              <div className="relative mx-auto aspect-[4/1] w-full sm:aspect-auto lg:max-w-[640px]">
+              {/* PHONE HEIGHT: change aspect-[3/1] on the next line; object-contain below = never crops (use object-cover to fill instead and crop the sides) */}
+              <div className="relative mx-auto aspect-[3/1] w-full sm:aspect-auto lg:max-w-[900px]">
                 <Image
                   src={imageUrl}
                   alt={`Bazaar: Ethiopian crafts and household products, banner ${index + 1}`}
                   width={1200}
                   height={600}
-                  sizes="(min-width: 1024px) 640px, 100vw"
+                  sizes="(min-width: 1024px) 900px, 100vw"
                   className="block h-full w-full object-contain sm:h-auto"
                   priority={index === 0}
                 />
