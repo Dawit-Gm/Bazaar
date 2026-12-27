@@ -1,4 +1,4 @@
-<!-- Destination in : README.md (replaces the whole file) -->
+<!-- Destination in: README.md  (replaces the whole file) -->
 # Bazaar
 
 **Bazaar** ([www.bazaar.et](https://www.bazaar.et)) is an Ethiopian online shop for authentic handcrafts, souvenirs and household essentials, priced in ETB with delivery in Addis Ababa. Customers send an **order request**; the shop confirms the goods, quotes the delivery price, and the order is paid in cash on delivery.
@@ -12,15 +12,18 @@ This document is for developers: architecture, data model, API, security control
 3. [Data models](#data-models)
 4. [API reference](#api-reference)
 5. [Security](#security)
-6. [Environment variables](#environment-variables)
-7. [Local setup](#local-setup)
-8. [Data migrations](#data-migrations)
-9. [External services](#external-services)
-10. [Deployment](#deployment)
-11. [SEO](#seo)
-12. [Project structure](#project-structure)
-13. [Scripts](#scripts)
-14. [Known limitations and roadmap](#known-limitations-and-roadmap)
+6. [Design system](#design-system)
+7. [Languages: Amharic and English](#languages-amharic-and-english)
+8. [Admin: products, images and users](#admin-products-images-and-users)
+9. [Environment variables](#environment-variables)
+10. [Local setup](#local-setup)
+11. [Data migrations](#data-migrations)
+12. [External services](#external-services)
+13. [Deployment](#deployment)
+14. [SEO](#seo)
+15. [Project structure](#project-structure)
+16. [Scripts](#scripts)
+17. [Known limitations and roadmap](#known-limitations-and-roadmap)
 
 ## Architecture
 
@@ -32,17 +35,18 @@ Browser ──► Vercel CDN ──► Next.js 16 (Pages Router, serverless func
                               │      ├── utils/requireAdmin  (DB re-check on admin routes)
                               │      ├── utils/rateLimit ───────────────────────────► Upstash Redis
                               │      ├── utils/notify ──────────────────────────────► Telegram Bot API
-│      └── utils/email ───────────────────────────────► Resend (confirm / reset emails)
+                              │      └── utils/email ───────────────────────────────► Resend (confirm / reset emails)
                               └── Cloudinary (signed uploads from the admin UI)
 ```
 
 | Layer | Technology |
 | --- | --- |
 | Framework | Next.js 16 (Pages Router, Turbopack) + React 18 |
-| Styling | Tailwind CSS |
+| Styling | Tailwind CSS 3 with a custom design system (see [Design system](#design-system)); fonts through `next/font` |
+| Languages | English (default) and Amharic (`/am`), Next.js built-in i18n routing plus a small dictionary helper (`utils/i18n.js`) |
 | Database | MongoDB Atlas + Mongoose 9 / MongoDB driver 7 (needs Node 20.19+; transactions need a replica set, which Atlas always is) |
 | Auth | NextAuth v4, JWT sessions (7 days): email + password, Google, Facebook |
-| Images | Cloudinary (admin uploads use a server-signed request) |
+| Images | Cloudinary (the browser uploads directly, with a signature from the server) |
 | Rate limiting | Upstash Redis (`@upstash/ratelimit`, sliding window) |
 | Order alerts | Telegram Bot API |
 | Transactional email | Resend REST API (`utils/email.js`): account confirmation and password reset |
@@ -102,7 +106,8 @@ Rules enforced on the server:
 
 | Field | Notes |
 | --- | --- |
-| `name`, `slug` (unique), `category`, `brand`, `description`, `location?` | |
+| `name`, `slug` (unique), `category`, `brand`, `description`, `location?` | English text. Older products may hold "English + Amharic" in one `name`; the UI still splits that correctly |
+| `nameAm`, `descriptionAm` | Optional Amharic name (max 200) and description (max 5000). Shown on `/am` pages; everywhere else, or when empty, the English text is used. No migration is needed |
 | `image` | array of URLs |
 | `price` | `Number`, ETB, `min: 0` |
 | `countInStock` | `Number`, `min: 0` |
@@ -143,9 +148,9 @@ Auth column: **public** = no sign-in, **user** = signed-in customer, **admin** =
 | `/api/admin/products` | GET/POST | admin | List / create products |
 | `/api/admin/products/[id]` | GET/PUT/DELETE | admin | Read, validated update, delete |
 | `/api/admin/users` | GET | admin | List users |
-| `/api/admin/users/[id]` | DELETE | admin | Delete a user (not yourself) |
+| `/api/admin/users/[id]` | GET/PUT/DELETE | admin | Read a user (no password), update `name` / `isAdmin` / confirm the email by hand, delete. You cannot demote or delete yourself, and an admin must lose admin rights before being deleted |
 | `/api/admin/summary` | GET | admin | Dashboard totals: users, products, orders per status, sales from delivered orders |
-| `/api/admin/cloudinary-sign` | POST | admin | Signature for a direct Cloudinary upload (signed for folder `bazaar`, formats jpg/jpeg/png/webp) |
+| `/api/admin/cloudinary-sign` | POST | admin | Signature for a direct Cloudinary upload (signed for folder `bazaar`, formats jpg/jpeg/png/webp). Also returns `cloudName` and `apiKey`, and answers 500 with the names of any missing environment variables |
 
 Every handler rejects methods it does not serve (405) and returns JSON errors (`{ "message": "..." }`).
 
@@ -195,6 +200,34 @@ Plus a cap of 3 open orders per phone number. Without the Upstash variables the 
 
 See [Known limitations](#known-limitations-and-roadmap): no Content-Security-Policy header, and sessions can't be revoked after a password reset.
 
+## Design system
+
+An "editorial bazaar" look: warm ivory paper, ink text, one clay accent, serif headings.
+
+- **Tokens** live in `tailwind.config.js`: `ivory` (page), `sand` (alternate areas), `line` (dividers), `stone` (secondary text), `ink` (text, primary buttons), `clay` (accent, with `dark` and `tint`), `success`, `danger`. All text/background pairs meet WCAG AA contrast.
+- **Fonts** (`pages/_app.js`, self-hosted by `next/font`): Fraunces (headings), Inter (body), with Noto Serif/Sans Ethiopic as fallbacks so Amharic text matches the Latin fonts. If a build ever fails on a font name, remove that single font line.
+- **Global styles** (`styles/globals.css`) keep the legacy class names used by older pages (`primary-button`, `default-button`, `card`, `alert-error`) and restyle them, so admin and account pages follow the new look without being rewritten. Use `/* */` comments only: a `//` line breaks the CSS build.
+- **Brand:** `components/Logo.js` (arch "B"), `public/site.webmanifest`. Shop contact details (phone, address, opening hours) are edited in one place: `components/siteInfo.js` (an empty `hours` hides that line).
+- **Home banner** (`pages/index.js`): phone height is the `aspect-[...]` value on the line marked `PHONE HEIGHT`; on desktop the width is limited by `lg:max-w-[640px]`. Best banner files are all the same size and ratio (for example 1500 x 500, 3:1).
+
+## Languages: Amharic and English
+
+- **Routing:** `next.config.js` declares `i18n: { locales: ['en', 'am'], defaultLocale: 'en' }`. English keeps the plain URLs; Amharic pages live under `/am`. The `LanguageSwitcher` (always labelled "Language · ቋንቋ") sets the `NEXT_LOCALE` cookie.
+- **Text:** dictionaries `locales/en.js` and `locales/am.js` (flat keys, `{placeholders}`), used through `useT()` / `translate()` / `formatPrice()` / `localePath()` in `utils/i18n.js`. Prices show as `ETB 1,500` in English and `1,500 ብር` in Amharic.
+- **Always add a key to both files**, then run `npm run check:i18n`: it fails if the key sets or placeholders differ.
+- **Product text:** `productNames(product, locale)` and `productDescription(product, locale)` choose the Amharic or English text; the cart stores `nameAm` so cart pages and the cart drawer follow the language. Search matches both `name` and `nameAm`.
+- **Styling:** `<div lang={locale}>` wraps the app; `[lang='am']` rules in `globals.css` raise line height and remove letter-spacing.
+- **SEO:** `AM_INDEXABLE` in `utils/i18n.js` is `false`, so `/am` pages are `noindex` and excluded from the sitemap (`AMHARIC_PENDING` in `next-sitemap.config.js`). Switch both on only when the Amharic site is complete. SEO data (titles, JSON-LD) stays in English for now.
+- **Translated so far:** header, footer, cart drawer, product cards, product page labels, cart page product names. Still English-only: home texts, search page texts, cart/checkout/orders, login and account pages, about and contact, emails.
+
+## Admin: products, images and users
+
+**Product images.** On `/admin/product/[id]` the "Upload picture" button sends the file straight from the browser to Cloudinary (it never passes through our server), using a signature from `/api/admin/cloudinary-sign`. The returned `https://res.cloudinary.com/...` link is added to the product's `image` list; the product only stores that link, and customers load the picture from Cloudinary's CDN. **Press Update to save the product** after uploading. Upload errors name the failing step (signature or Cloudinary) and the reason. If uploads fail with a 401, check `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY` and `CLOUDINARY_SECRET` against the Cloudinary dashboard, then restart `npm run dev` or redeploy (`NEXT_PUBLIC_*` values are fixed at build time).
+
+**Product text.** The same page has optional Amharic name and description fields (see [Languages](#languages-amharic-and-english)).
+
+**Users.** `/admin/users` lists accounts; **Edit** opens `/admin/user/[id]`: change the name, grant or remove admin rights, or mark an unconfirmed email as confirmed (useful while email sending is not set up). Email and password cannot be edited by an admin, and the password hash is never sent to the browser.
+
 ## Environment variables
 
 Copy `.env.example` to `.env` for local work and add the same names in Vercel (Settings → Environment Variables).
@@ -207,8 +240,8 @@ Copy `.env.example` to `.env` for local work and add the same names in Vercel (S
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google login | secret | OAuth credentials |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | for One Tap | no | Same client id, used in the browser |
 | `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET` | for Facebook login | secret | OAuth credentials |
-| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY` | for uploads | no | Cloudinary public values |
-| `CLOUDINARY_SECRET` | for uploads | yes | Signs upload requests |
+| `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `NEXT_PUBLIC_CLOUDINARY_API_KEY` | for uploads | no | Cloudinary public values (must match the dashboard exactly) |
+| `CLOUDINARY_SECRET` | for uploads | yes | Signs upload requests (the server also accepts the name `CLOUDINARY_API_SECRET`) |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | production | token is secret | Rate limiting (use the read-write token) |
 | `TELEGRAM_BOT_TOKEN` | for alerts | yes | Bot from @BotFather |
 | `TELEGRAM_CHAT_IDS` | for alerts | no | Comma-separated chat ids that receive alerts |
@@ -280,9 +313,9 @@ If step b) returns rows, resolve those duplicate accounts by hand first.
 
 Locally, leave `EMAIL_API_KEY` empty: the email text and its link are printed in the terminal, and `NEXT_PUBLIC_SITE_URL=http://localhost:3000` makes that link open your local site. If the provider call fails the signup still succeeds and the user can use "send again". To switch provider, only the `fetch` call in `sendEmail()` changes.
 
-**Tawk.to.** The widget is mounted once, in `_app.js` (`components/TawkTo.js`) and hidden on `/admin` pages. Tawk.to has no documented way for a website to trigger an owner alert, so order alerts use Telegram. Install the Tawk.to mobile app for chat notifications.
+**Tawk.to.** The widget is mounted once, in `_app.js` (`components/TawkTo.js`) and hidden on `/admin` pages. The visitor name and email are sent only when they change (NextAuth refreshes the session whenever the browser window regains focus, and re-sending each time caused the runtime error "Socket server did not execute the callback for setAttributes"). Tawk.to has no documented way for a website to trigger an owner alert, so order alerts use Telegram. Install the Tawk.to mobile app for chat notifications.
 
-**Cloudinary.** The admin form asks `/api/admin/cloudinary-sign` for a signature, then uploads directly to Cloudinary.
+**Cloudinary.** The admin form asks `/api/admin/cloudinary-sign` for a signature, then uploads directly to Cloudinary (see [Admin](#admin-products-images-and-users)). Use JPG, PNG or WebP up to 5 MB.
 
 ## Deployment
 
@@ -305,12 +338,13 @@ Vercel deploys from GitHub on every push to `main`.
 ## Project structure
 
 ```
-components/   Layout (header, SEO title, menu), ProductItem, LoginModal, TawkTo, RememberSocialUser
+components/   Layout (header, footer, menu), Logo, LanguageSwitcher, siteInfo (shop details), CartDrawer,
+              ProductItem, LoginModal, TawkTo, RememberSocialUser
 models/       User, Product, Order, Token (Mongoose)
 pages/
   index, search, product/[slug], cart, orders, profile, login, register, about, contact
   verify-email, forgot-password, reset-password
-  admin/      dashboard, products, product/[id], orders, users
+  admin/      dashboard, products, product/[id], orders, users, user/[id]
   api/
     auth/     [...nextauth], signup, update, verify, resend, forgot, reset
     orders/   index (create), mine, [id] (customer actions)
@@ -323,10 +357,15 @@ utils/
   notify.js       Telegram alerts
   email.js        Transactional email (confirm / reset links)
   tokens.js       One-time link tokens (hashed, single use)
-  Store.js        cart state (localStorage)
+  i18n.js         locale helpers, translate, formatPrice, productNames
+  format.js       number formatting
+  Store.js        cart state (localStorage, key bazaar-cart)
   site.js         SITE_URL
   error.js        error message helper
-next.config.js    security headers, /service redirects
+locales/        en.js, am.js (UI text dictionaries)
+scripts/        check-i18n.js (dictionary check)
+styles/         globals.css (design tokens in tailwind.config.js)
+next.config.js    security headers, i18n routing, /service redirects
 eslint.config.mjs ESLint 9 flat config (eslint-config-next)
 next-sitemap.config.js
 ```
@@ -340,6 +379,9 @@ next-sitemap.config.js
 | `npm run start` | Start the production build |
 | `npm run sitemap` | Regenerate sitemap and robots.txt by hand |
 | `npm run lint` | ESLint 9 (`eslint .`, flat config in `eslint.config.mjs`) |
+| `npm run check:i18n` | Checks that `locales/en.js` and `locales/am.js` have the same keys and placeholders. Needs `"check:i18n": "node scripts/check-i18n.js"` in `package.json` |
+
+Before committing: `npm run lint`, `npm run check:i18n`, `npm run build`.
 
 ## Known limitations and roadmap
 
@@ -355,7 +397,17 @@ next-sitemap.config.js
 - Reserved stock for `pending` orders is only released when the order is cancelled. An automatic expiry for unconfirmed requests would stop abandoned requests from holding stock.
 - Only cash on delivery is supported.
 
+**Catalogue and languages**
+
+- **Amharic is partial.** Finish the remaining pages and emails, then set `AM_INDEXABLE = true` and empty `AMHARIC_PENDING` (see Languages).
+- Product categories are stored in English only; an Amharic category dictionary is still needed.
+- Order lines store the English product name only (`nameAm` is not copied into orders).
+- No products can be bought until the catalogue is filled: add products with photos and, ideally, Amharic names.
+- Shop opening hours are empty in `components/siteInfo.js` and therefore hidden.
+- Ideas not built: Telegram auto-post of new products, share buttons, customer reviews, an order-status page.
+
 **Tooling**
 
 - Two React Hooks rules from `eslint-config-next@16` (`set-state-in-effect`, `refs`) are set to `warn` in `eslint.config.mjs`; new code should not trigger them.
+- `@fortawesome/fontawesome-free` is still imported by `pages/cart.js` and the product page although the icons are no longer used; the package can be removed once those imports are deleted.
 - React 18 → 19 upgrade (Next 16 prefers 19) once the remaining dependencies support it.
