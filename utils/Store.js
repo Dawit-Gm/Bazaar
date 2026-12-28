@@ -1,4 +1,4 @@
-// Destination in: utils/Store.js  (replaces the whole file)
+// Destination in : utils/Store.js  (replaces the whole file)
 //
 // Shopping cart state. What changed:
 //  - The cart lives in localStorage ("bazaar-cart"), not in a cookie. Cookies are sent to the
@@ -27,6 +27,7 @@ function slim(item) {
     price: Number(item.price) || 0,
     image: first ? [first] : [],
     countInStock: Number(item.countInStock) || 0,
+    bulky: item.bulky === true, // bulky items can be ordered without stock and need an advance payment
     quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
   };
 }

@@ -1,4 +1,4 @@
-// Destination in: pages/api/admin/products/[id]/index.js  (replaces the whole file)
+// Destination in : pages/api/admin/products/[id]/index.js  (replaces the whole file)
 //
 // Admin product read / update / delete. Every request re-checks the admin flag in the
 // database (requireAdmin) and the update is validated: before, any string or negative
@@ -40,6 +40,7 @@ function validate(body, currentSlug) {
   const price = blank(b.price) ? NaN : Number(b.price);
   const countInStock = blank(b.countInStock) ? NaN : Number(b.countInStock);
   const image = parseImages(b.image);
+  const bulky = b.bulky === true || b.bulky === 'true';
 
   if (!name) return { error: 'Name is required' };
   if (!slug || /[\/?#\\]/.test(slug)) return { error: 'Slug is required and cannot contain / ? # or \\' };
@@ -52,7 +53,7 @@ function validate(body, currentSlug) {
   }
   if (!image) return { error: 'Add 1-10 image links (https://... or /images/...) separated by commas' };
 
-  return { data: { name, nameAm, slug, category, brand, location, description, descriptionAm, price, countInStock, image } };
+  return { data: { name, nameAm, slug, category, brand, location, description, descriptionAm, price, countInStock, image, bulky } };
 }
 
 export default async function handler(req, res) {

@@ -1,4 +1,4 @@
-// Destination in: utils/notify.js
+// Destination in : utils/notify.js  (replaces the whole file)
 //
 // Sends a Telegram message to the shop owner(s) when a new order request arrives.
 // Env (set in .env AND in Vercel -> Settings -> Environment Variables):
@@ -64,18 +64,67 @@ export async function sendTelegram(html) {
   return results.some(Boolean);
 }
 
+// Used by /api/admin/notify-test: sends one test message and says exactly what went wrong.
+// Never returns the token.
+export async function testTelegram() {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatIds = (process.env.TELEGRAM_CHAT_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const report = { tokenSet: Boolean(token), chatIdsCount: chatIds.length, bot: null, chats: [], hints: [] };
+  if (!token) report.hints.push('TELEGRAM_BOT_TOKEN is not set (check .env locally, or Vercel > Settings > Environment Variables, then redeploy).');
+  if (chatIds.length === 0) report.hints.push('TELEGRAM_CHAT_IDS is empty. Put your numeric chat id there (comma separated for several people).');
+  if (!token) return report;
+
+  const call = async (method, body) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    try {
+      const r = await fetch(`${API}/bot${token}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {}),
+        signal: controller.signal,
+      });
+      const j = await r.json().catch(() => ({}));
+      return { ok: r.ok && j.ok !== false, description: j.description || (r.ok ? '' : `HTTP ${r.status}`), result: j.result };
+    } catch (err) {
+      return { ok: false, description: `Could not reach Telegram (${err?.name || 'error'})` };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const me = await call('getMe');
+  report.bot = me.ok ? { ok: true, username: me.result?.username } : { ok: false, error: me.description };
+  if (!me.ok) {
+    report.hints.push('Telegram does not accept this bot token. Copy it again from @BotFather (/mybots > API Token).');
+    return report;
+  }
+  for (const chat_id of chatIds) {
+    const r = await call('sendMessage', { chat_id, text: 'Bazaar test message: order alerts work.' });
+    report.chats.push({ chat_id, ok: r.ok, error: r.ok ? undefined : r.description });
+    if (!r.ok && /can't initiate|blocked|chat not found/i.test(r.description)) {
+      report.hints.push(`Chat ${chat_id}: open the bot @${me.result?.username} in Telegram and press Start (and check this is your own numeric chat id).`);
+    }
+  }
+  return report;
+}
+
 export function newOrderMessage(order) {
   const c = order.customer || {};
   const where = [c.city, c.address].filter(Boolean).join(', ');
   return [
     `🛒 <b>New order request #${esc(String(order._id).slice(-6).toUpperCase())}</b>`,
+    ...(order.paymentMethod === 'ADVANCE' ? ['📦 <b>BULK ORDER: advance payment needed, external delivery</b>'] : []),
     '',
     `👤 ${esc(c.name)}`,
     `📞 ${esc(c.phone)}`,
     where ? `📍 ${esc(where)}` : '📍 No location yet. Ask by phone.',
     ...(c.note ? [`📝 ${esc(c.note)}`] : []),
     '',
-    ...(order.items || []).map((it) => `• ${it.quantity} × ${esc(it.name)} (ETB ${money(it.price)})`),
+    ...(order.items || []).map((it) => {
+      const short = it.quantity - (it.reserved ?? it.quantity);
+      return `• ${it.quantity} × ${esc(it.name)} (ETB ${money(it.price)})${short > 0 ? ` ⚠️ ${short} NOT IN STOCK, must be sourced` : ''}`;
+    }),
     '',
     `Items total: <b>ETB ${money(order.itemsPrice)}</b> + delivery (to quote)`,
     '',
@@ -88,8 +137,11 @@ export function newOrderMessage(order) {
 export async function notifyOrderEvent(order, headline) {
   try {
     const c = order.customer || {};
+    const dep = Number(order.depositAmount) || 0;
     const money_line =
-      order.shippingPrice != null
+      order.paymentMethod === 'ADVANCE' && order.shippingPrice != null && dep > 0
+        ? `Total ETB ${money(order.totalPrice)}: deposit ETB ${money(dep)}${order.depositPaidAt ? ' (received)' : ' (not received yet)'}, rest on delivery ETB ${money(order.totalPrice - dep)}`
+        : order.shippingPrice != null
         ? `Items ETB ${money(order.itemsPrice)} + delivery ETB ${money(order.shippingPrice)} = cash due <b>ETB ${money(order.totalPrice)}</b>`
         : `Items total ETB ${money(order.itemsPrice)} (delivery not quoted)`;
     return await sendTelegram(

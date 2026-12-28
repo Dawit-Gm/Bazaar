@@ -17,7 +17,7 @@ export default function ProductItem({ product, addToCartHandler }) {
   const href = `/product/${product.slug}`;
   const image = Array.isArray(product.image) ? product.image[0] : product.image;
   const stock = Number(product.countInStock) || 0;
-  const soldOut = stock <= 0;
+  const soldOut = stock <= 0 && product.bulky !== true; // bulky items can still be ordered
   const lowStock = !soldOut && stock <= 3;
   const created = product.createdAt ? new Date(product.createdAt).getTime() : 0;
   const isNew = created > NEW_SINCE;

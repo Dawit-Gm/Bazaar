@@ -84,9 +84,19 @@ Rules enforced on the server:
 
 - Stock is reserved with an atomic `findOneAndUpdate({ _id, countInStock: { $gte: qty } }, { $inc: { countInStock: -qty } })` inside a transaction, so two customers can never buy the last item.
 - An **idempotency key** (unique per user) makes a double-click or retry create one order.
-- At most **3 open orders per phone number**, 20 lines per order, quantity 1-10 per line.
+- At most **3 open orders per phone number**, 20 lines per order, quantity 1-200 per line (`MAX_QTY` in `pages/api/orders/index.js`, also set in `pages/cart.js` and `components/CartDrawer.js`).
 - Status changes follow a transition table; the update filter includes the status that was read, so two admins clicking at once cannot both succeed.
 - A new request, an accepted quote and a cancellation each send a Telegram message to the shop's chat ids.
+
+### Bulk orders (advance payment)
+
+Small items (handcrafts, souvenirs) are cash on delivery. A product ticked **Bulky / bulk item** in the admin product form (chairs, bins...) behaves differently:
+
+- It can be ordered **even when out of stock** (back order). The stock is reserved when there is enough; otherwise nothing is reserved (`items[].reserved` is `0`), the order line is flagged "NOT IN STOCK" in Telegram and in the admin list, and you call the customer to say when you can get it. Cancelling returns only what was reserved.
+- An order with any bulky line gets `paymentMethod: 'ADVANCE'` (all others stay `'COD'`). The customer is told that delivery is by an external provider after an advance payment.
+- When you quote an ADVANCE order you enter the delivery price **and the advance amount** (part of the total or all of it) plus an optional message the customer can read (availability date, how to pay). The customer accepts as usual.
+- Payment itself is manual: the customer pays you (for example by bank or mobile-money transfer) and you press **Deposit received** on the order. `dispatched` is refused until then. The rest, if any, is paid on delivery. Undo is possible before dispatch.
+- After a deposit is received the customer can no longer cancel online (they must call), and the price cannot be changed. If you cancel such an order the admin page reminds you to refund it by hand.
 
 ## Data models
 
@@ -111,6 +121,7 @@ Rules enforced on the server:
 | `image` | array of URLs |
 | `price` | `Number`, ETB, `min: 0` |
 | `countInStock` | `Number`, `min: 0` |
+| `bulky` | `Boolean`, default `false`. Bulky / bulk item: orderable without stock, needs an advance payment (see Bulk orders) |
 | `sortOrder` | `Number`, smaller = shown first on the home page and in default search. Set from Admin > Products; products without a value (older ones) come first, newest first, until you arrange them. New products are appended to the end |
 | Indexes | `{category, createdAt}`, `{brand}`, `{price}`, `{createdAt}`, `{sortOrder, createdAt}` |
 
@@ -119,7 +130,9 @@ Rules enforced on the server:
 | Field | Notes |
 | --- | --- |
 | `user` | ref User |
-| `items[]` | snapshot of `product`, `name`, `slug`, `image`, `price`, `quantity` |
+| `items[]` | snapshot of `product`, `name`, `slug`, `image`, `price`, `quantity` (1-200), `reserved` (units taken from stock; missing on old orders = all), `bulky` |
+| `paymentMethod` | `COD` or `ADVANCE` (order contains a bulky item) |
+| `depositAmount`, `depositPaidAt`, `shopMessage` | ADVANCE orders: advance asked (ETB), when you received it, and a message the customer can read |
 | `customer` | `name`, `phone` (normalized `+2519...` / `+2517...`), optional `city`, `address`, `note` |
 | `itemsPrice`, `shippingPrice` (`null` until quoted), `totalPrice` | ETB |
 | `deliveryProvider`, `adminNote`, `quotedAt` | filled when the shop quotes |
@@ -151,6 +164,7 @@ Auth column: **public** = no sign-in, **user** = signed-in customer, **admin** =
 | `/api/admin/products/[id]` | GET/PUT/DELETE | admin | Read, validated update, delete |
 | `/api/admin/users` | GET | admin | List users |
 | `/api/admin/users/[id]` | GET/PUT/DELETE | admin | Read a user (no password), update `name` / `isAdmin` / confirm the email by hand, delete. You cannot demote or delete yourself, and an admin must lose admin rights before being deleted |
+| `/api/admin/notify-test` | GET | admin | Sends a test Telegram message to every chat id and reports exactly what is wrong (bot token, Start not pressed, wrong chat id). Never shows the token |
 | `/api/admin/summary` | GET | admin | Dashboard totals: users, products, orders per status, sales from delivered orders |
 | `/api/admin/cloudinary-sign` | POST | admin | Signature for a direct Cloudinary upload (signed for folder `bazaar`, formats jpg/jpeg/png/webp). Also returns `cloudName` and `apiKey`, and answers 500 with the names of any missing environment variables |
 
@@ -305,7 +319,7 @@ If step b) returns rows, resolve those duplicate accounts by hand first.
 
 **Upstash Redis (rate limiting).** Create a free database, then copy the REST URL and the **read-write** token (untick "Read-Only Token") into the two `UPSTASH_*` variables, locally and on Vercel. Test: sign up 11 times from one IP within an hour, the 11th gets HTTP 429.
 
-**Telegram alerts.** Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Each person who should receive alerts opens the bot and presses **Start**; collect their numeric chat ids (for example by calling `getUpdates` once) and list them in `TELEGRAM_CHAT_IDS`, comma separated. The alert account can be different from the shop's public phone number. `utils/notify.js` never throws and gives up after 4 seconds, so Telegram problems cannot break an order. If the token ever leaks, revoke it with `/revoke` in BotFather.
+**Telegram alerts.** Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Each person who should receive alerts opens the bot and presses **Start**; collect their numeric chat ids (for example by calling `getUpdates` once) and list them in `TELEGRAM_CHAT_IDS`, comma separated. The alert account can be different from the shop's public phone number. If no alert arrives, open `/api/admin/notify-test` while signed in as admin: it names the problem. `utils/notify.js` never throws and gives up after 4 seconds, so Telegram problems cannot break an order. If the token ever leaks, revoke it with `/revoke` in BotFather.
 
 **Email (confirm and reset links).** The code calls the Resend API (`utils/email.js`: one `fetch` to `https://api.resend.com/emails`, 8 second timeout, never throws).
 
@@ -399,7 +413,7 @@ Before committing: `npm run lint`, `npm run check:i18n`, `npm run build`.
 **Product**
 
 - Reserved stock for `pending` orders is only released when the order is cancelled. An automatic expiry for unconfirmed requests would stop abandoned requests from holding stock.
-- Only cash on delivery is supported.
+- Small items are cash on delivery. Bulk orders use a manual advance payment: there is no online payment gateway, no automatic check of the transfer and no automatic refund.
 
 **Catalogue and languages**
 

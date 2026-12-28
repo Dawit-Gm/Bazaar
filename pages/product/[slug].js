@@ -1,4 +1,4 @@
-// Destination in: pages/product/[slug].js  (replaces the whole file)
+// Destination in : pages/product/[slug].js  (replaces the whole file)
 import axios from 'axios';
 import Head from 'next/head';
 import Image from 'next/image';
@@ -32,6 +32,7 @@ export default function ProductScreen({ product }) {
 
   const canonical = `${SITE_URL}/product/${encodeURIComponent(product.slug)}`;
   const inStock = product.countInStock > 0;
+  const orderable = inStock || product.bulky === true; // bulky items can be ordered without stock
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -47,7 +48,11 @@ export default function ProductScreen({ product }) {
       url: canonical,
       priceCurrency: 'ETB',
       price: Number(product.price),
-      availability: inStock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      availability: inStock
+        ? 'https://schema.org/InStock'
+        : product.bulky === true
+        ? 'https://schema.org/BackOrder'
+        : 'https://schema.org/OutOfStock',
     },
   };
 
@@ -58,7 +63,7 @@ export default function ProductScreen({ product }) {
 
       // Live stock and price come from the API, because this page may be cached for a minute or so.
       const { data } = await axios.get(`/api/products/${product._id}`);
-      if (!data || data.countInStock < quantity) {
+      if (!data || (!data.bulky && data.countInStock < quantity)) {
         return toast.error('Sorry. Product is out of stock');
       }
 
@@ -72,6 +77,7 @@ export default function ProductScreen({ product }) {
           price: data.price,
           image: allImages.slice(0, 1), // keep the cart cookie small (4 KB limit)
           countInStock: data.countInStock,
+          bulky: data.bulky === true,
           quantity,
         },
       });
@@ -153,7 +159,8 @@ export default function ProductScreen({ product }) {
             <li>{t('product.category')}: {product.category}</li>
             <li>{t('product.brand')}: {product.brand}</li>
             <li>{t('product.location')}: {product.location}</li>
-            <li>{t('product.status')}: {inStock ? t('product.inStock') : t('product.unavailable')}</li>
+            <li>{t('product.status')}: {inStock ? t('product.inStock') : orderable ? t('product.onRequest') : t('product.unavailable')}</li>
+            {product.bulky === true && <li className="text-sm text-stone">{t('product.bulkNote')}</li>}
             <li>{t('product.description')}: {productDescription(product, locale)}</li>
           </ul>
           <div style={{ display: 'flex' }}>

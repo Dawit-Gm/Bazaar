@@ -1,4 +1,4 @@
-// Destination in: pages/search.js  (replaces the whole file)
+// Destination in : pages/search.js  (replaces the whole file)
 import axios from 'axios';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -61,7 +61,7 @@ export default function Search(props) {
 
       // Live stock and price come from the API, not from the (cached) page
       const { data } = await axios.get(`/api/products/${product._id}`);
-      if (!data || data.countInStock < quantity) {
+      if (!data || (!data.bulky && data.countInStock < quantity)) {
         toast.error('Sorry. Product is out of stock');
         return;
       }
@@ -75,6 +75,7 @@ export default function Search(props) {
           price: data.price,
           image: Array.isArray(product.image) ? product.image.slice(0, 1) : [], // small cookie
           countInStock: data.countInStock,
+          bulky: data.bulky === true,
           quantity,
         },
       });
@@ -263,7 +264,7 @@ export async function getServerSideProps({ query, res }) {
 
   const productDocs = await Product.find(
     filters,
-    'name nameAm slug category brand price image countInStock createdAt updatedAt'
+    'name nameAm slug category brand price image countInStock bulky createdAt updatedAt'
   )
     .sort(sort)
     .skip((page - 1) * PAGE_SIZE)

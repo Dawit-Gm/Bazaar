@@ -1,4 +1,4 @@
-// Destination in: pages/cart.js  (replaces the whole file)
+// Destination in : pages/cart.js  (replaces the whole file)
 import Image from 'next/image';
 import Link from 'next/link';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -15,6 +15,9 @@ import { toast } from 'react-toastify';
 import { getError } from '../utils/error';
 import '@fortawesome/fontawesome-free/css/all.css';
 import { BsPhoneVibrate } from 'react-icons/bs';
+
+// Same limit as MAX_QTY in pages/api/orders/index.js
+const MAX_QTY = 200;
 
 const SHOP_PHONE = '0977757992';
 // Same rule as the server: 09xxxxxxxx / 07xxxxxxxx, with an optional 0, 251 or +251 prefix
@@ -66,12 +69,12 @@ function CartScreen() {
     const quantity = Number(qty);
     try {
       const { data } = await axios.get(`/api/products/${item._id}`);
-      if (!data || data.countInStock < quantity) {
+      if (!data || (!data.bulky && data.countInStock < quantity)) {
         return toast.error('Sorry. Product is out of stock');
       }
       dispatch({
         type: 'CART_ADD_ITEM',
-        payload: { ...item, quantity, price: data.price, countInStock: data.countInStock },
+        payload: { ...item, quantity, price: data.price, countInStock: data.countInStock, bulky: data.bulky === true },
       });
       toast.success('Product updated in the cart');
     } catch (err) {
@@ -102,7 +105,7 @@ function CartScreen() {
       Cookies.remove('cart');
       dispatch({ type: 'CART_RESET' });
       keyRef.current = newKey();
-      setPlaced({ id: data.orderId, itemsPrice: data.itemsPrice, phone: form.phone });
+      setPlaced({ id: data.orderId, itemsPrice: data.itemsPrice, phone: form.phone, advance: data.paymentMethod === 'ADVANCE' });
     } catch (err) {
       toast.error(getError(err));
     } finally {
@@ -121,6 +124,8 @@ function CartScreen() {
     </div>
   );
 
+  const hasBulky = cartItems.some((i) => i.bulky);
+
   // ---- success screen ----
   if (placed) {
     return (
@@ -134,10 +139,18 @@ function CartScreen() {
             Items total: <b>ETB&nbsp;{Number(placed.itemsPrice).toLocaleString('en-US')}</b> (delivery price not
             added yet)
           </p>
-          <p className="mb-4">
-            We will check the items and call you on <b>{placed.phone}</b> with the delivery price. You decide then. You
-            pay cash only when you accept and receive the goods.
-          </p>
+          {placed.advance ? (
+            <p className="mb-4">
+              This order has a bulk item. We will call you on <b>{placed.phone}</b> to confirm availability (if we
+              need to get it, we tell you when it will be ready), the delivery price and the advance payment. Delivery
+              is done by our delivery partner after the advance payment is received.
+            </p>
+          ) : (
+            <p className="mb-4">
+              We will check the items and call you on <b>{placed.phone}</b> with the delivery price. You decide then.
+              You pay cash only when you accept and receive the goods.
+            </p>
+          )}
           <div className="mb-4">{callButton}</div>
           <Link href="/">Continue shopping</Link>
         </div>
@@ -186,7 +199,7 @@ function CartScreen() {
                     </td>
                     <td className="p-5 text-right">
                       <select value={item.quantity} onChange={(e) => updateCartHandler(item, e.target.value)}>
-                        {[...Array(Math.max(item.countInStock || item.quantity || 1, 1)).keys()].map((x) => (
+                        {[...Array(item.bulky ? MAX_QTY : Math.min(Math.max(item.countInStock || item.quantity || 1, 1), MAX_QTY)).keys()].map((x) => (
                           <option key={x + 1} value={x + 1}>
                             {x + 1}
                           </option>
@@ -211,8 +224,9 @@ function CartScreen() {
               {cartItems.reduce((a, c) => a + c.quantity * c.price, 0)}
             </div>
             <p className="mb-3 text-sm text-gray-600">
-              Delivery is arranged separately. We tell you the delivery price after we check your items. You pay cash
-              on delivery, nothing now.
+              {hasBulky
+                ? 'Your cart has a bulk item. We call you to confirm availability and delivery, and an advance payment (a part or all of the price) is needed before it is delivered by our delivery partner. Small items are paid in cash on delivery.'
+                : 'Delivery is arranged separately. We tell you the delivery price after we check your items. You pay cash on delivery, nothing now.'}
             </p>
 
             {authStatus === 'loading' ? null : authStatus !== 'authenticated' ? (

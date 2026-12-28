@@ -1,4 +1,4 @@
-// Destination in : models/Product.js  (replaces the whole file)
+// Destination in: models/Product.js  (replaces the whole file)
 import mongoose from "mongoose";
 
 const productSchema = new mongoose.Schema(
@@ -18,6 +18,9 @@ const productSchema = new mongoose.Schema(
     descriptionAm: { type: String, trim: true, maxlength: 5000 },
     // Position on the shop pages: smaller number = shown first. Set from Admin > Products (arrows).
     // Products without a value (older ones) are shown first, newest first, until you arrange them.
+    // Bulky / bulk item (chairs, bins...): can be ordered even when out of stock, needs an advance
+    // payment, delivered by an external provider. Small items (handcrafts, souvenirs) stay cash on delivery.
+    bulky: { type: Boolean, default: false },
     sortOrder: { type: Number, default: 0 },
   },
   {

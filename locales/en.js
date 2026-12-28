@@ -1,4 +1,4 @@
-// Destination in: locales/en.js  (replaces the whole file)
+// Destination in : locales/en.js  (replaces the whole file)
 //
 // English strings. Every key here must also exist in locales/am.js (run: npm run check:i18n).
 // Use {name} for values that are filled in, e.g. t('cart.open', { count: 3 }).
@@ -47,6 +47,7 @@ module.exports = {
     close: 'Close cart',
     subtotal: 'Subtotal',
     note: 'Delivery is arranged separately. We tell you the delivery price after we check your items, and you pay cash on delivery. Nothing is charged now.',
+    noteBulk: 'Your cart has a bulk item. We call you to confirm availability and delivery, and an advance payment (part or all) is needed before it is delivered. Small items are paid on delivery.',
     review: 'Review cart and send request',
     continue: 'Continue shopping',
     decrease: 'Decrease quantity',
@@ -62,6 +63,8 @@ module.exports = {
     quickAdd: 'Quick add',
     inStock: 'In stock',
     unavailable: 'Unavailable',
+    onRequest: 'Available to order',
+    bulkNote: 'Bulk item: we confirm availability and delivery by phone, and an advance payment is needed before delivery.',
     price: 'Price',
     category: 'Category',
     brand: 'Brand',
@@ -85,7 +88,7 @@ module.exports = {
     how: 'How ordering works',
     step1: 'Send an order request',
     step2: 'We check the goods and tell you the delivery price',
-    step3: 'Pay cash on delivery',
+    step3: 'Pay cash on delivery (bulk items: advance payment)',
     visit: 'Visit or call',
     copyright: 'Copyright © 2026 Bazaar. Addis Ababa, Ethiopia.',
   },

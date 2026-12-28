@@ -1,4 +1,4 @@
-// Destination in your repo: pages/api/products/[id].js  (replaces the whole file)
+// Destination in: pages/api/products/[id].js  (replaces the whole file)
 //
 // Public endpoint used by the cart, home page, search and product page to check the
 // CURRENT price and stock of one product. It returned the whole database document before;
@@ -20,7 +20,7 @@ export default async function handler(req, res) {
 
   await db.connect();
   const product = await Product.findById(id)
-    .select('name slug price countInStock image')
+    .select('name slug price countInStock image bulky')
     .lean();
   if (!product) return res.status(404).json({ message: 'Product not found' });
 

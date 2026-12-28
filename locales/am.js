@@ -1,4 +1,4 @@
-// Destination in: locales/am.js  (replaces the whole file)
+// Destination in : locales/am.js  (replaces the whole file)
 //
 // Amharic strings. Keep the same keys as locales/en.js (run: npm run check:i18n).
 // NOTE: please have a native speaker review this file before launch.
@@ -17,11 +17,11 @@ module.exports = {
     home: 'Bazaar፣ ዋና ገጽ',
     shop: 'ምርቶች',
     about: 'ስለ እኛ',
-    contact: 'ያግኙን',
-    main: 'ዋና ምናሌ',
-    mobile: 'የሞባይል ምናሌ',
-    openMenu: 'ምናሌ ክፈት',
-    closeMenu: 'ምናሌ ዝጋ',
+    contact: 'አድራሻ',
+    main: 'ዋና',
+    mobile: 'ሞባይል',
+    openMenu: 'ዝርዝር ክፈት',
+    closeMenu: 'ዝርዝር ዝጋ',
   },
   search: {
     label: 'ምርቶችን ይፈልጉ',
@@ -29,7 +29,7 @@ module.exports = {
     submit: 'ፈልግ',
   },
   account: {
-    menu: 'የአካውንት ምናሌ',
+    menu: 'አካውንት',
     login: 'ይግቡ',
     loginOrRegister: 'ይግቡ ወይም ይመዝገቡ',
     profile: 'መገለጫ',
@@ -46,6 +46,7 @@ module.exports = {
     close: 'ጋሪውን ዝጋ',
     subtotal: 'የዕቃዎች ዋጋ',
     note: 'ማድረሻው በተናጠል ይዘጋጃል። ዕቃዎን ከፈተሽን በኋላ የማድረሻውን ዋጋ እንነግርዎታለን፤ ክፍያው ዕቃው ሲደርስ በጥሬ ገንዘብ ነው። አሁን ምንም አይከፈልም።',
+    noteBulk: 'በጋሪዎ ውስጥ የጅምላ ዕቃ አለ። መኖሩንና ማድረሻውን ለማረጋገጥ እንደውልልዎታለን፤ ከመድረሱ በፊት ቅድሚያ ክፍያ (ከፊል ወይም ሙሉ) ያስፈልጋል። ትናንሽ ዕቃዎች ሲደርሱ ይከፈላሉ።',
     review: 'ጋሪውን ይመልከቱና ጥያቄ ይላኩ',
     continue: 'ግዢዎን ይቀጥሉ',
     decrease: 'ብዛት ቀንስ',
@@ -61,6 +62,8 @@ module.exports = {
     quickAdd: 'ወደ ጋሪ ጨምር',
     inStock: 'አለ',
     unavailable: 'የለም',
+    onRequest: 'ለማዘዝ ይገኛል',
+    bulkNote: 'የጅምላ ዕቃ፦ መኖሩንና ማድረሻውን በስልክ እናረጋግጣለን፤ ከመድረሱ በፊት ቅድሚያ ክፍያ ያስፈልጋል።',
     price: 'ዋጋ',
     category: 'ምድብ',
     brand: 'ብራንድ',
@@ -84,7 +87,7 @@ module.exports = {
     how: 'ትዕዛዝ እንዴት ይሰራል',
     step1: 'የትዕዛዝ ጥያቄ ይላኩ',
     step2: 'ዕቃውን ፈትሸን የማድረሻውን ዋጋ እንነግርዎታለን',
-    step3: 'ዕቃው ሲደርስ በጥሬ ገንዘብ ይክፈሉ',
+    step3: 'ዕቃው ሲደርስ በጥሬ ገንዘብ ይክፈሉ (የጅምላ ዕቃ፦ ቅድሚያ ክፍያ)',
     visit: 'ይጎብኙን ወይም ይደውሉ',
     copyright: 'የቅጂ መብት © 2026 Bazaar። አዲስ አበባ፣ ኢትዮጵያ።',
   },
