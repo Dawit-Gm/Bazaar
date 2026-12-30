@@ -1,7 +1,7 @@
 <!-- Destination in : README.md  (replaces the whole file) -->
 # Bazaar
 
-**Bazaar** ([www.bazaar.et](https://www.bazaar.et)) is an Ethiopian online shop for authentic handcrafts, souvenirs and household essentials, priced in ETB with delivery in Addis Ababa. Customers send an **order request**; the shop confirms the goods, quotes the delivery price, and the order is paid in cash on delivery.
+**Bazaar** ([www.bazaar.et](https://www.bazaar.et)) is an Ethiopian online shop for authentic handcrafts, souvenirs and household essentials, priced in ETB with delivery in Addis Ababa. Customers send an **order request**; the shop **phones the customer about every order** to confirm the goods, the delivery price and the payment, and arranges delivery with an external provider.
 
 This document is for developers: architecture, data model, API, security controls, setup and operations.
 
@@ -77,26 +77,33 @@ pending ──► quoted ──► confirmed ──► dispatched ──► deli
 | `quoted` | Shop told the customer the delivery price | admin |
 | `confirmed` | Customer agreed to the price | customer (`accept`) or admin |
 | `dispatched` | Handed to the delivery provider | admin |
-| `delivered` | Paid in cash on delivery | admin |
+| `delivered` | Goods received (payment was agreed by phone) | admin |
 | `cancelled` | Stopped by either side; reserved stock is returned | customer (while `pending`/`quoted`) or admin |
 
 Rules enforced on the server:
 
-- Stock is reserved with an atomic `findOneAndUpdate({ _id, countInStock: { $gte: qty } }, { $inc: { countInStock: -qty } })` inside a transaction, so two customers can never buy the last item.
+- Stock is reserved with an atomic `findOneAndUpdate({ _id, countInStock: { $gte: qty } }, { $inc: { countInStock: -qty } })` inside a transaction, so two customers can never take the same unit. If there is **not enough stock the order is still accepted** as a *back order*: nothing is reserved for that line (`items[].reserved` is `0`), it is flagged "NOT IN STOCK" in Telegram and in the admin order, and you tell the customer by phone when you can get it.
 - An **idempotency key** (unique per user) makes a double-click or retry create one order.
-- At most **3 open orders per phone number**, 20 lines per order, quantity 1-200 per line (`MAX_QTY` in `pages/api/orders/index.js`, also set in `pages/cart.js` and `components/CartDrawer.js`).
+- At most **3 open orders per phone number**, 20 lines per order, quantity 1-10000 per line (`MAX_QTY` in `pages/api/orders/index.js`, also set in `pages/cart.js` and `components/CartDrawer.js`; it is only a safety net).
 - Status changes follow a transition table; the update filter includes the status that was read, so two admins clicking at once cannot both succeed.
 - A new request, an accepted quote and a cancellation each send a Telegram message to the shop's chat ids.
 
-### Bulk orders (advance payment)
+### Telling the customer the price is ready
 
-Small items (handcrafts, souvenirs) are cash on delivery. A product ticked **Bulky / bulk item** in the admin product form (chairs, bins...) behaves differently:
+When you quote an order the customer is told in three ways: **you phone them**, they get an **email** (`orderQuotedMessage` in `utils/email.js`, sent only to a confirmed address, and only when Resend is set up), and a **banner** (`components/OrderAlert.js`, backed by `/api/orders/attention`) appears on every page while they are signed in and an order is waiting for their answer.
 
-- It can be ordered **even when out of stock** (back order). The stock is reserved when there is enough; otherwise nothing is reserved (`items[].reserved` is `0`), the order line is flagged "NOT IN STOCK" in Telegram and in the admin list, and you call the customer to say when you can get it. Cancelling returns only what was reserved.
-- An order with any bulky line gets `paymentMethod: 'ADVANCE'` (all others stay `'COD'`). The customer is told that delivery is by an external provider after an advance payment.
-- When you quote an ADVANCE order you enter the delivery price **and the advance amount** (part of the total or all of it) plus an optional message the customer can read (availability date, how to pay). The customer accepts as usual.
-- Payment itself is manual: the customer pays you (for example by bank or mobile-money transfer) and you press **Deposit received** on the order. `dispatched` is refused until then. The rest, if any, is paid on delivery. Undo is possible before dispatch.
-- After a deposit is received the customer can no longer cancel online (they must call), and the price cannot be changed. If you cancel such an order the admin page reminds you to refund it by hand.
+### Deleting orders
+
+On `/admin/orders`, open a `cancelled` or `delivered` order and press **Delete order**. Pending, quoted, confirmed and on-the-way orders must be cancelled first (which also returns reserved stock). Deleting a delivered order also removes it from the dashboard sales totals.
+
+### Phone confirmation, payment and advance
+
+The site does not mention cash on delivery or any payment method. **Every order is confirmed by phone**: you call the customer, check availability (and the date, for back-ordered lines), quote the delivery price, and agree how and when they pay. Delivery is done by an external provider that you arrange.
+
+- **Optional advance payment.** When you quote an order you may enter an *advance payment* (part of the total or all of it) and a short message the customer can read (for example when it will be ready, or how to pay). The customer sees both on `/orders`. Leave the advance empty for no advance.
+- **Advance protection.** If an advance was asked, press **Advance received** when the money arrived. **Mark on the way** stays disabled until then, and the API refuses `dispatched` too. Undo is possible before dispatch.
+- After an advance is received the customer can no longer cancel online (they must call) and the price cannot be changed. If you cancel such an order the admin page reminds you to refund it by hand.
+- There is no online payment, no automatic check of a transfer and no automatic refund.
 
 ## Data models
 
@@ -121,7 +128,6 @@ Small items (handcrafts, souvenirs) are cash on delivery. A product ticked **Bul
 | `image` | array of URLs |
 | `price` | `Number`, ETB, `min: 0` |
 | `countInStock` | `Number`, `min: 0` |
-| `bulky` | `Boolean`, default `false`. Bulky / bulk item: orderable without stock, needs an advance payment (see Bulk orders) |
 | `sortOrder` | `Number`, smaller = shown first on the home page and in default search. Set from Admin > Products; products without a value (older ones) come first, newest first, until you arrange them. New products are appended to the end |
 | Indexes | `{category, createdAt}`, `{brand}`, `{price}`, `{createdAt}`, `{sortOrder, createdAt}` |
 
@@ -130,9 +136,9 @@ Small items (handcrafts, souvenirs) are cash on delivery. A product ticked **Bul
 | Field | Notes |
 | --- | --- |
 | `user` | ref User |
-| `items[]` | snapshot of `product`, `name`, `slug`, `image`, `price`, `quantity` (1-200), `reserved` (units taken from stock; missing on old orders = all), `bulky` |
-| `paymentMethod` | `COD` or `ADVANCE` (order contains a bulky item) |
-| `depositAmount`, `depositPaidAt`, `shopMessage` | ADVANCE orders: advance asked (ETB), when you received it, and a message the customer can read |
+| `items[]` | snapshot of `product`, `name`, `slug`, `image`, `price`, `quantity` (1-10000), `reserved` (units taken from stock; missing on old orders = all) |
+| `paymentMethod` | `ARRANGED` (payment agreed by phone, all new orders) or `COD` (older orders) |
+| `depositAmount`, `depositPaidAt`, `shopMessage` | Optional advance you asked for (ETB), when you received it, and a message the customer can read |
 | `customer` | `name`, `phone` (normalized `+2519...` / `+2517...`), optional `city`, `address`, `note` |
 | `itemsPrice`, `shippingPrice` (`null` until quoted), `totalPrice` | ETB |
 | `deliveryProvider`, `adminNote`, `quotedAt` | filled when the shop quotes |
@@ -157,8 +163,9 @@ Auth column: **public** = no sign-in, **user** = signed-in customer, **admin** =
 | `/api/orders` | POST | user | Create an order request |
 | `/api/orders/mine` | GET | user | The signed-in customer's orders |
 | `/api/orders/[id]` | PUT | user | Customer action: `accept` a quote or `cancel` |
+| `/api/orders/attention` | GET | user | Number of the caller's orders waiting for their answer (`quoted`), for the banner |
 | `/api/admin/orders` | GET | admin | Order list with per-status counts, paginated |
-| `/api/admin/orders/[id]` | GET/PUT | admin | Read an order; quote, confirm, dispatch, deliver, cancel |
+| `/api/admin/orders/[id]` | GET/PUT/DELETE | admin | Read an order; quote, confirm, dispatch, deliver, cancel; DELETE removes a `cancelled` or `delivered` order for good (test orders, scams). Quoting also emails the customer |
 | `/api/admin/products` | GET/POST | admin | List / create products |
 | `/api/admin/products/reorder` | PUT | admin | Save the arranged order: body `{ ids: [...] }` from first to last |
 | `/api/admin/products/[id]` | GET/PUT/DELETE | admin | Read, validated update, delete |
@@ -200,6 +207,7 @@ All limits are shared across serverless instances through Upstash Redis. Limits 
 | `order-ip` | `POST /api/orders`, per IP | 20 / hour |
 | `order-user` | `POST /api/orders`, per account | 5 / hour |
 | `order-self` | `PUT /api/orders/[id]`, per IP | 30 / hour |
+| `order-attention` | `GET /api/orders/attention`, per IP | 240 / hour |
 
 Plus a cap of 3 open orders per phone number. Without the Upstash variables the limiter falls back to per-instance memory, which is fine for local development but only best-effort on Vercel.
 
@@ -319,7 +327,7 @@ If step b) returns rows, resolve those duplicate accounts by hand first.
 
 **Upstash Redis (rate limiting).** Create a free database, then copy the REST URL and the **read-write** token (untick "Read-Only Token") into the two `UPSTASH_*` variables, locally and on Vercel. Test: sign up 11 times from one IP within an hour, the 11th gets HTTP 429.
 
-**Telegram alerts.** Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Each person who should receive alerts opens the bot and presses **Start**; collect their numeric chat ids (for example by calling `getUpdates` once) and list them in `TELEGRAM_CHAT_IDS`, comma separated. The alert account can be different from the shop's public phone number. If no alert arrives, open `/api/admin/notify-test` while signed in as admin: it names the problem. `utils/notify.js` never throws and gives up after 4 seconds, so Telegram problems cannot break an order. If the token ever leaks, revoke it with `/revoke` in BotFather.
+**Telegram alerts.** Create a bot with @BotFather and put its token in `TELEGRAM_BOT_TOKEN`. Each person who should receive alerts opens the bot and presses **Start**; collect their numeric chat ids (for example by calling `getUpdates` once) and list them in `TELEGRAM_CHAT_IDS`, comma separated. The alert account can be different from the shop's public phone number. If no alert arrives, open `/api/admin/notify-test` while signed in as admin: it names the problem (it also lists the names of any Telegram-looking environment variables, which reveals typos; `TELEGRAM_TOKEN` and `TELEGRAM_CHAT_ID` are accepted as alternative names). `utils/notify.js` never throws and gives up after 4 seconds, so Telegram problems cannot break an order. If the token ever leaks, revoke it with `/revoke` in BotFather.
 
 **Email (confirm and reset links).** The code calls the Resend API (`utils/email.js`: one `fetch` to `https://api.resend.com/emails`, 8 second timeout, never throws).
 
@@ -413,7 +421,7 @@ Before committing: `npm run lint`, `npm run check:i18n`, `npm run build`.
 **Product**
 
 - Reserved stock for `pending` orders is only released when the order is cancelled. An automatic expiry for unconfirmed requests would stop abandoned requests from holding stock.
-- Small items are cash on delivery. Bulk orders use a manual advance payment: there is no online payment gateway, no automatic check of the transfer and no automatic refund.
+- Payment is agreed by phone. There is no online payment gateway, no automatic check of a transfer and no automatic refund.
 
 **Catalogue and languages**
 

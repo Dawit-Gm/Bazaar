@@ -1,4 +1,4 @@
-// Destination in: pages/admin/orders.js
+// Destination in : pages/admin/orders.js  (replaces the whole file)
 import axios from 'axios';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -57,15 +57,18 @@ function AdminSidebar() {
   );
 }
 
-function OrderDetails({ order, onUpdate }) {
+function OrderDetails({ order, onUpdate, onDelete }) {
   const [fee, setFee] = useState(order.shippingPrice ?? '');
   const [provider, setProvider] = useState(order.deliveryProvider || '');
   const [note, setNote] = useState(order.adminNote || '');
+  const [deposit, setDeposit] = useState(order.depositAmount ?? '');
+  const [shopMsg, setShopMsg] = useState(order.shopMessage || '');
   const [busy, setBusy] = useState(false);
 
   const act = async (status, extra = {}) => {
-    if (status === 'cancelled' && !window.confirm('Cancel this order? The reserved stock will be returned.')) {
-      return;
+    if (status === 'cancelled') {
+      const refund = order.depositPaidAt ? ' The customer already paid an advance: REFUND it yourself.' : '';
+      if (!window.confirm(`Cancel this order? The reserved stock will be returned.${refund}`)) return;
     }
     setBusy(true);
     try {
@@ -73,6 +76,7 @@ function OrderDetails({ order, onUpdate }) {
         status,
         deliveryProvider: provider,
         adminNote: note,
+        shopMessage: shopMsg,
         ...extra,
       });
       onUpdate(data);
@@ -84,11 +88,47 @@ function OrderDetails({ order, onUpdate }) {
     }
   };
 
+  const total = Number(order.itemsPrice || 0) + Number(fee || 0);
+
   const sendQuote = () => {
     if (fee === '' || Number.isNaN(Number(fee)) || Number(fee) < 0) {
       return toast.error('Enter the delivery price in ETB (0 for free delivery).');
     }
-    act('quoted', { shippingPrice: Number(fee) });
+    if (deposit !== '' && (Number(deposit) <= 0 || Number(deposit) > total)) {
+      return toast.error('The advance payment must be more than 0 and not more than the total (or leave it empty).');
+    }
+    act('quoted', { shippingPrice: Number(fee), depositAmount: deposit === '' ? '' : Number(deposit) });
+  };
+
+  // Deposit received / undo (does not change the status)
+  const deleteOrder = async () => {
+    const msg =
+      order.status === 'delivered'
+        ? 'Delete this DELIVERED order for good? It will also disappear from your sales totals.'
+        : 'Delete this cancelled order for good?';
+    if (!window.confirm(`${msg} This cannot be undone.`)) return;
+    setBusy(true);
+    try {
+      await axios.delete(`/api/admin/orders/${order._id}`);
+      toast.success('Order deleted');
+      onDelete();
+    } catch (err) {
+      toast.error(getError(err));
+      setBusy(false);
+    }
+  };
+
+  const depositAction = async (action) => {
+    setBusy(true);
+    try {
+      const { data } = await axios.put(`/api/admin/orders/${order._id}`, { action });
+      onUpdate(data);
+      toast.success(action === 'depositPaid' ? 'Advance marked as received' : 'Advance mark removed');
+    } catch (err) {
+      toast.error(getError(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const canQuote = order.status === 'pending' || order.status === 'quoted';
@@ -116,6 +156,11 @@ function OrderDetails({ order, onUpdate }) {
             <li key={`${it.product}-${it.slug}`}>
               {it.quantity} x{' '}
               <Link href={`/product/${it.slug}`}>{it.name}</Link> @ ETB {fmt(it.price)}
+              {(it.reserved ?? it.quantity) < it.quantity && (
+                <span className="ml-1 rounded bg-red-100 px-1 text-xs text-red-800">
+                  {it.quantity - (it.reserved ?? 0)} NOT IN STOCK: get it
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -128,7 +173,14 @@ function OrderDetails({ order, onUpdate }) {
         </div>
         {order.shippingPrice != null && (
           <div>
-            Customer pays in cash: <b>ETB {fmt(order.totalPrice)}</b>
+            Total: <b>ETB {fmt(order.totalPrice)}</b>
+          </div>
+        )}
+        {order.shippingPrice != null && Number(order.depositAmount) > 0 && (
+          <div className="mt-2 rounded bg-yellow-50 p-2 text-sm">
+            Advance ETB {fmt(order.depositAmount)}{' '}
+            <b>{order.depositPaidAt ? `RECEIVED ${when(order.depositPaidAt)}` : 'NOT received yet'}</b> · Rest ETB{' '}
+            {fmt(order.totalPrice - order.depositAmount)}
           </div>
         )}
       </div>
@@ -148,6 +200,18 @@ function OrderDetails({ order, onUpdate }) {
               onChange={(e) => setFee(e.target.value)}
               disabled={busy}
             />
+            <label className="block text-sm mt-2">
+              Advance payment you ask for (ETB, optional). Total with delivery: {fmt(total)}.
+            </label>
+            <input
+              className="w-full"
+              type="number"
+              min="1"
+              step="1"
+              value={deposit}
+              onChange={(e) => setDeposit(e.target.value)}
+              disabled={busy}
+            />
             <label className="block text-sm mt-2">Delivery provider</label>
             <input
               className="w-full"
@@ -162,6 +226,15 @@ function OrderDetails({ order, onUpdate }) {
 
         {STATUSES.indexOf(order.status) < 4 && (
           <div className="mb-3">
+            <label className="block text-sm">Message to the customer (they can read it: availability date, how to pay)</label>
+            <textarea
+              className="w-full"
+              rows={2}
+              maxLength={300}
+              value={shopMsg}
+              onChange={(e) => setShopMsg(e.target.value)}
+              disabled={busy}
+            />
             <label className="block text-sm">Private note (only you see it)</label>
             <textarea
               className="w-full"
@@ -185,14 +258,35 @@ function OrderDetails({ order, onUpdate }) {
               Customer said yes
             </button>
           )}
+          {['quoted', 'confirmed'].includes(order.status) && Number(order.depositAmount) > 0 && (
+            order.depositPaidAt ? (
+              <button className="default-button" disabled={busy} onClick={() => depositAction('depositUnpaid')}>
+                Undo advance received
+              </button>
+            ) : (
+              <button className="primary-button" disabled={busy} onClick={() => depositAction('depositPaid')}>
+                Advance received
+              </button>
+            )
+          )}
           {order.status === 'confirmed' && (
-            <button className="primary-button" disabled={busy} onClick={() => act('dispatched')}>
+            <button
+              className="primary-button"
+              disabled={busy || (Number(order.depositAmount) > 0 && !order.depositPaidAt)}
+              title={Number(order.depositAmount) > 0 && !order.depositPaidAt ? 'Mark the advance payment as received first' : ''}
+              onClick={() => act('dispatched')}
+            >
               Mark on the way
             </button>
           )}
           {order.status === 'dispatched' && (
             <button className="primary-button" disabled={busy} onClick={() => act('delivered')}>
               Mark delivered
+            </button>
+          )}
+          {['cancelled', 'delivered'].includes(order.status) && (
+            <button className="default-button" disabled={busy} onClick={deleteOrder}>
+              Delete order
             </button>
           )}
           {['pending', 'quoted', 'confirmed', 'dispatched'].includes(order.status) && (
@@ -251,6 +345,11 @@ export default function AdminOrdersScreen() {
       },
     }));
     setTick((t) => t + 1); // refresh tab counts and drop the order from this tab if its status changed
+  };
+
+  const handleDelete = () => {
+    setOpenId(null);
+    setTick((t) => t + 1); // reload the list and the tab counts
   };
 
   const pickFilter = (f) => {
@@ -360,7 +459,7 @@ export default function AdminOrdersScreen() {
                         {open && (
                           <tr className="border-b">
                             <td colSpan={7}>
-                              <OrderDetails order={o} onUpdate={handleUpdate} />
+                              <OrderDetails order={o} onUpdate={handleUpdate} onDelete={handleDelete} />
                             </td>
                           </tr>
                         )}

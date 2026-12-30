@@ -1,4 +1,4 @@
-// Destination in: components/CartDrawer.js  (replaces the whole file)
+// Destination in : components/CartDrawer.js  (replaces the whole file)
 //
 // Slide-in cart opened from the header. It reads and writes the same cart state as the cart page
 // (utils/Store.js, same actions, same live stock check through /api/products/[id]); it only
@@ -13,7 +13,7 @@ import { Store } from '../utils/Store';
 import { useT, formatPrice, productNames } from '../utils/i18n';
 
 // Same limit as MAX_QTY in pages/api/orders/index.js
-const MAX_QTY = 200;
+const MAX_QTY = 10000;
 
 export default function CartDrawer({ open, onClose }) {
   const { state, dispatch } = useContext(Store);
@@ -48,13 +48,13 @@ export default function CartDrawer({ open, onClose }) {
     setBusySlug(item.slug);
     try {
       const { data } = await axios.get(`/api/products/${item._id}`);
-      if (!data || (!data.bulky && data.countInStock < quantity)) {
-        toast.error(t('cart.outOfStock'));
+      if (!data) {
+        toast.error(t('cart.updateFailed'));
         return;
       }
       dispatch({
         type: 'CART_ADD_ITEM',
-        payload: { ...item, quantity, price: data.price, countInStock: data.countInStock, bulky: data.bulky === true },
+        payload: { ...item, quantity, price: data.price, countInStock: data.countInStock },
       });
     } catch (err) {
       toast.error(t('cart.updateFailed'));
@@ -94,7 +94,7 @@ export default function CartDrawer({ open, onClose }) {
           <>
             <ul className="flex-1 divide-y divide-line overflow-y-auto px-5">
               {cartItems.map((item) => {
-                const max = item.bulky ? MAX_QTY : Math.min(item.countInStock || item.quantity, MAX_QTY);
+                const max = MAX_QTY; // customers may order more than we hold; we call to confirm
                 const itemName = productNames(item, locale).title;
                 return (
                   <li key={item.slug} className="flex gap-4 py-4">
@@ -151,7 +151,7 @@ export default function CartDrawer({ open, onClose }) {
                 <span className="text-sm text-stone">{t('cart.subtotal')}</span>
                 <span className="font-serif text-xl tabular-nums">{formatPrice(subtotal, locale)}</span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-stone">{cartItems.some((i) => i.bulky) ? t('cart.noteBulk') : t('cart.note')}</p>
+              <p className="mt-2 text-xs leading-relaxed text-stone">{t('cart.note')}</p>
               <Link href="/cart" onClick={onClose} className="btn-primary mt-4 w-full">
                 {t('cart.review')}
               </Link>

@@ -1,4 +1,4 @@
-// Destination in : pages/api/orders/index.js
+// Destination in : pages/api/orders/index.js  (replaces the whole file)
 //
 // "Order request" flow for a store that arranges delivery separately:
 //   1. Customer sends { productId, qty } pairs + name + phone (+ optional location).
@@ -16,7 +16,9 @@ import { rateLimit, checkLimit } from '../../../utils/rateLimit';
 import { notifyNewOrder } from '../../../utils/notify';
 
 const MAX_LINES = 20;
-const MAX_QTY = 10;
+// Largest quantity of ONE product in one order (just a safety net, bulk orders are welcome).
+// Must match MAX_QTY in pages/cart.js and components/CartDrawer.js.
+const MAX_QTY = 10000;
 const MAX_OPEN_ORDERS_PER_PHONE = 3;
 const OPEN_STATUSES = ['pending', 'quoted', 'confirmed'];
 // Ethio Telecom 09xxxxxxxx and Safaricom Ethiopia 07xxxxxxxx; accepts 0 / 251 / +251 prefixes.
@@ -42,10 +44,14 @@ function parseBody(body) {
   for (const it of b.items) {
     const id = it && typeof it.productId === 'string' ? it.productId : '';
     const qty = Number(it?.qty);
-    if (!mongoose.isValidObjectId(id) || !Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) {
-      throw new OrderError('Invalid cart item.', 422);
+    if (!mongoose.isValidObjectId(id) || !Number.isInteger(qty) || qty < 1) {
+      throw new OrderError('Invalid cart item. Please remove it from the cart and add it again.', 422);
     }
-    lines.set(id, Math.min((lines.get(id) || 0) + qty, MAX_QTY));
+    const total = (lines.get(id) || 0) + qty;
+    if (total > MAX_QTY) {
+      throw new OrderError(`You can order at most ${MAX_QTY} of one item at a time. Please call us for larger orders.`, 422);
+    }
+    lines.set(id, total);
   }
 
   const c = b.customer && typeof b.customer === 'object' ? b.customer : {};
@@ -123,12 +129,13 @@ export default async function handler(req, res) {
         // Atomic guard: only decrements if enough stock remains. Two buyers racing
         // for the last unit -> exactly one update matches. Stock is put back if the
         // order is cancelled (see pages/api/admin/orders/[id].js).
-        const updated = await Product.findOneAndUpdate(
+        const took = await Product.findOneAndUpdate(
           { _id: p._id, countInStock: { $gte: qty } },
           { $inc: { countInStock: -qty } },
           { returnDocument: 'after', session }
         );
-        if (!updated) throw new OrderError(`Sorry, "${p.name}" is out of stock (or fewer left than requested).`, 409);
+        // Not enough stock is NOT an error: the line is a back order (nothing reserved). You call every
+        // customer anyway, so you can say when you will have it.
 
         itemsSantim += priceSantim * qty;
         items.push({
@@ -138,6 +145,7 @@ export default async function handler(req, res) {
           image: p.image?.[0],
           price: priceSantim / 100,
           quantity: qty,
+          reserved: took ? qty : 0,
         });
       }
 
@@ -148,7 +156,7 @@ export default async function handler(req, res) {
             user: token._id,
             items,
             customer,
-            paymentMethod: 'COD',
+            paymentMethod: 'ARRANGED',
             itemsPrice: itemsSantim / 100,
             shippingPrice: null,
             totalPrice: itemsSantim / 100,
@@ -169,7 +177,8 @@ export default async function handler(req, res) {
       itemsPrice: order.itemsPrice,
       shippingPrice: null,
       status: order.status,
-      message: 'We received your request. We will check the items and contact you with the delivery price. You only pay when you accept and receive the goods.',
+      backorder: order.items.some((it) => (it.reserved ?? it.quantity) < it.quantity),
+      message: 'We received your request. We will call you to confirm the items, the delivery price and the payment.',
     });
   } catch (err) {
     if (err instanceof OrderError) return res.status(err.status).json({ message: err.message });

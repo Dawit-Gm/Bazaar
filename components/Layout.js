@@ -1,4 +1,4 @@
-// Destination in: components/Layout.js  (replaces the whole file)
+// Destination in : components/Layout.js  (replaces the whole file)
 //
 // Site shell: announcement bar, sticky header (logo, nav, search, language, account, cart), cart drawer, footer.
 // Texts come from locales/en.js and locales/am.js through useT().
@@ -24,6 +24,7 @@ import { useT, localePath, AM_INDEXABLE } from '../utils/i18n';
 import Logo from './Logo';
 import CartDrawer from './CartDrawer';
 import LanguageSwitcher from './LanguageSwitcher';
+import OrderAlert from './OrderAlert';
 import { SITE } from './siteInfo';
 
 const NAV = [
@@ -151,6 +152,8 @@ export default function Layout({ children, title }) {
             <span className="sm:hidden">{t('announce.deliveryShort')}</span>
           </div>
         )}
+
+        <OrderAlert />
 
         <header className="sticky top-0 z-40 border-b border-line bg-ivory/95 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-3 px-4 sm:gap-4 sm:px-6 lg:px-8">

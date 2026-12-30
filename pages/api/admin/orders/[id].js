@@ -1,16 +1,19 @@
-// Destination in: pages/api/admin/orders/[id].js  (replaces the whole file)
+// Destination in : pages/api/admin/orders/[id].js  (replaces the whole file)
 // Admin-only. Lets you move an order through its life and quote the delivery fee:
 //   PUT { "status": "quoted", "shippingPrice": 250, "deliveryProvider": "Ride taxi", "adminNote": "...",
-//         "depositAmount": 5000, "shopMessage": "Ready in 3 days. Pay to ..." }   // deposit: bulk (ADVANCE) orders only
+//         "depositAmount": 5000, "shopMessage": "Ready in 3 days. Pay to ..." }   // deposit: optional, any order
 //   PUT { "action": "depositPaid" }   // money received  ("depositUnpaid" undoes it before dispatch)
 //   PUT { "status": "confirmed" }   // customer said yes
 //   PUT { "status": "dispatched" } / { "status": "delivered" }
 //   PUT { "status": "cancelled" }   // puts the reserved stock back
+//   DELETE                            // removes a cancelled or delivered order for good (test orders, scams)
 import mongoose from 'mongoose';
 import Order from '../../../../models/Order';
 import Product from '../../../../models/Product';
 import db from '../../../../utils/db';
+import User from '../../../../models/User';
 import { requireAdmin } from '../../../../utils/requireAdmin';
+import { sendEmail, orderQuotedMessage } from '../../../../utils/email';
 
 const TRANSITIONS = {
   pending: ['quoted', 'cancelled'],
@@ -20,6 +23,19 @@ const TRANSITIONS = {
   delivered: [],
   cancelled: [],
 };
+
+// Tells the customer by email that the price is ready (only to a confirmed email address).
+// Never throws, so an email problem cannot break the quote.
+async function emailQuote(order) {
+  try {
+    const user = await User.findById(order.user).select('name email emailVerified').lean();
+    if (!user?.email || user.emailVerified === null) return;
+    const msg = orderQuotedMessage(user.name || order.customer?.name || '', order);
+    await sendEmail({ to: user.email, ...msg });
+  } catch (err) {
+    console.error('quote email failed:', err?.name || 'error');
+  }
+}
 
 const toSantim = (etb) => Math.round(Number(etb) * 100);
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -38,8 +54,18 @@ export default async function handler(req, res) {
     if (!order) return res.status(404).json({ message: 'Order not found' });
     return res.json(order);
   }
+  if (req.method === 'DELETE') {
+    // Only finished orders: cancelled ones already gave their stock back; delivered ones are history.
+    // (To remove a pending / quoted / confirmed order, cancel it first.)
+    const removed = await Order.findOneAndDelete({ _id: id, status: { $in: ['cancelled', 'delivered'] } }).lean();
+    if (removed) return res.json({ message: 'Order deleted' });
+    const exists = await Order.exists({ _id: id });
+    return exists
+      ? res.status(409).json({ message: 'Only cancelled or delivered orders can be deleted. Cancel the order first.' })
+      : res.status(404).json({ message: 'Order not found' });
+  }
   if (req.method !== 'PUT') {
-    res.setHeader('Allow', 'GET, PUT');
+    res.setHeader('Allow', 'GET, PUT, DELETE');
     return res.status(405).json({ message: 'Method not allowed' });
   }
 
@@ -49,8 +75,8 @@ export default async function handler(req, res) {
   if (action === 'depositPaid' || action === 'depositUnpaid') {
     const paid = action === 'depositPaid';
     const filter = paid
-      ? { _id: id, paymentMethod: 'ADVANCE', status: { $in: ['quoted', 'confirmed'] }, depositAmount: { $gt: 0 }, depositPaidAt: null }
-      : { _id: id, paymentMethod: 'ADVANCE', status: { $in: ['quoted', 'confirmed'] }, depositPaidAt: { $ne: null } };
+      ? { _id: id, status: { $in: ['quoted', 'confirmed'] }, depositAmount: { $gt: 0 }, depositPaidAt: null }
+      : { _id: id, status: { $in: ['quoted', 'confirmed'] }, depositPaidAt: { $ne: null } };
     const updated = await Order.findOneAndUpdate(
       filter,
       paid ? { $set: { depositPaidAt: new Date() } } : { $unset: { depositPaidAt: 1 } },
@@ -59,7 +85,7 @@ export default async function handler(req, res) {
     if (!updated) {
       return res.status(409).json({
         message: paid
-          ? 'Cannot mark it received: this must be a bulk order that is quoted or confirmed, with a deposit amount, not yet marked as paid.'
+          ? 'Cannot mark it received: the order must be quoted or confirmed, with an advance amount set, and not yet marked as paid.'
           : 'Cannot undo: the deposit is not marked as received, or the goods are already on the way.',
       });
     }
@@ -76,8 +102,8 @@ export default async function handler(req, res) {
     return res.status(409).json({ message: `Cannot change an order from "${order.status}" to "${status}"` });
   }
 
-  // Goods of a bulk order leave only after the advance payment arrived
-  if (status === 'dispatched' && order.paymentMethod === 'ADVANCE' && !order.depositPaidAt) {
+  // If you asked for an advance payment, the goods leave only after it arrived
+  if (status === 'dispatched' && Number(order.depositAmount) > 0 && !order.depositPaidAt) {
     return res.status(409).json({ message: 'The deposit is not marked as received yet. Mark it received first.' });
   }
 
@@ -97,10 +123,13 @@ export default async function handler(req, res) {
     update.shippingPrice = fee;
     update.totalPrice = (toSantim(order.itemsPrice) + toSantim(fee)) / 100;
     update.quotedAt = new Date();
-    if (order.paymentMethod === 'ADVANCE') {
+    // Advance payment is optional: leave it empty for none.
+    if (depositAmount === '' || depositAmount == null) {
+      update.depositAmount = null;
+    } else {
       const dep = Number(depositAmount);
-      if (depositAmount === '' || depositAmount == null || !Number.isFinite(dep) || dep <= 0 || toSantim(dep) > toSantim(update.totalPrice)) {
-        return res.status(422).json({ message: 'Enter the advance payment in ETB: more than 0 and not more than the total.' });
+      if (!Number.isFinite(dep) || dep <= 0 || toSantim(dep) > toSantim(update.totalPrice)) {
+        return res.status(422).json({ message: 'The advance payment must be more than 0 and not more than the total (or leave it empty).' });
       }
       update.depositAmount = dep;
     }
@@ -113,6 +142,7 @@ export default async function handler(req, res) {
     if (status !== 'cancelled') {
       const updated = await Order.findOneAndUpdate(guard, { $set: update }, { returnDocument: 'after' });
       if (!updated) throw fail(409, 'This order was changed by someone else. Reload and try again.');
+      if (status === 'quoted') await emailQuote(updated); // never throws
       return res.json(updated);
     }
 

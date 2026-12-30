@@ -19,17 +19,9 @@ const LABELS = {
   cancelled: 'Cancelled',
 };
 const HELP = {
-  pending: 'We are checking your items and will call you with the delivery price.',
-  quoted: 'Please accept or decline the delivery price below. You pay cash only when you receive the goods.',
-  confirmed: 'Thank you. We are arranging delivery.',
-  dispatched: 'Your goods are on the way. Pay cash when you receive them.',
-  delivered: 'Delivered. Thank you for shopping with Bazaar!',
-  cancelled: 'This request was cancelled.',
-};
-const HELP_ADVANCE = {
-  pending: 'This order has a bulk item. We are checking availability and will call you with the delivery price and the advance payment.',
-  quoted: 'Please read the prices below. If you accept, we will tell you how to pay the advance. The goods are delivered after the advance payment is received.',
-  confirmed: 'Thank you. Please pay the advance as we explained by phone. We deliver after we receive it.',
+  pending: 'We received your request. We will call you to confirm the items, the delivery price and the payment.',
+  quoted: 'Please check the prices below and accept or decline. We confirm the payment details with you by phone.',
+  confirmed: 'Confirmed. We arrange the delivery and keep you updated by phone.',
   dispatched: 'Your goods are on the way with our delivery partner.',
   delivered: 'Delivered. Thank you for shopping with Bazaar!',
   cancelled: 'This request was cancelled.',
@@ -74,11 +66,9 @@ export default function MyOrdersScreen() {
   const act = async (order, action) => {
     const question =
       action === 'accept'
-        ? order.paymentMethod === 'ADVANCE'
-          ? `Accept the price? Total ETB ${fmt(order.totalPrice)}. You pay an advance of ETB ${fmt(order.depositAmount)} before delivery${
-              order.totalPrice > order.depositAmount ? ` and the rest, ETB ${fmt(order.totalPrice - order.depositAmount)}, on delivery` : ''
-            }.`
-          : `Accept the delivery price? You will pay ETB ${fmt(order.totalPrice)} in cash when you receive the goods.`
+        ? `Accept the price? Total ETB ${fmt(order.totalPrice)}${
+            Number(order.depositAmount) > 0 ? `, with an advance of ETB ${fmt(order.depositAmount)} as we agree by phone` : ''
+          }.`
         : 'Cancel this order request?';
     if (!window.confirm(question)) return;
 
@@ -126,7 +116,6 @@ export default function MyOrdersScreen() {
         <div className="grid gap-4 md:grid-cols-2">
           {orders.map((o) => {
             const busy = busyId === o._id;
-            const advance = o.paymentMethod === 'ADVANCE';
             const dep = Number(o.depositAmount) || 0;
             return (
               <div key={o._id} className="card p-5">
@@ -153,21 +142,16 @@ export default function MyOrdersScreen() {
                   {o.shippingPrice == null ? 'we will tell you after we check' : `ETB ${fmt(o.shippingPrice)}`}
                   {o.deliveryProvider ? ` (${o.deliveryProvider})` : ''}
                 </div>
-                {o.shippingPrice != null && o.status !== 'cancelled' && !advance && (
-                  <div className="font-bold">Cash to pay on delivery: ETB {fmt(o.totalPrice)}</div>
-                )}
-                {advance && o.shippingPrice != null && o.status !== 'cancelled' && (
+                {o.shippingPrice != null && o.status !== 'cancelled' && (
                   <div className="mt-1">
                     <div className="font-bold">Total: ETB {fmt(o.totalPrice)}</div>
                     {dep > 0 && (
                       <div>
                         Advance payment: <b>ETB {fmt(dep)}</b>{' '}
-                        {o.depositPaidAt ? '(received, thank you)' : '(please pay before delivery)'}
+                        {o.depositPaidAt ? '(received, thank you)' : '(as agreed by phone)'}
                       </div>
                     )}
-                    {dep > 0 && o.totalPrice - dep > 0 && (
-                      <div>Rest, cash on delivery: ETB {fmt(o.totalPrice - dep)}</div>
-                    )}
+                    {dep > 0 && o.totalPrice - dep > 0 && <div>Rest: ETB {fmt(o.totalPrice - dep)}</div>}
                   </div>
                 )}
                 {o.shopMessage && o.status !== 'cancelled' && (
@@ -176,7 +160,7 @@ export default function MyOrdersScreen() {
                   </div>
                 )}
 
-                <p className="my-3 text-sm text-gray-600">{(advance ? HELP_ADVANCE : HELP)[o.status]}</p>
+                <p className="my-3 text-sm text-gray-600">{HELP[o.status]}</p>
 
                 <div className="flex flex-wrap gap-2">
                   {o.status === 'quoted' && !o.depositPaidAt && (

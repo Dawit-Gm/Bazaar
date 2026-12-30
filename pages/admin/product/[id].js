@@ -83,7 +83,6 @@ export default function AdminProductEditScreen() {
         setValue('countInStock', data.countInStock);
         setValue('description', data.description);
         setValue('descriptionAm', data.descriptionAm || '');
-        setValue('bulky', data.bulky === true);
       } catch (err) {
         dispatch({ type: 'FETCH_FAIL', payload: getError(err) });
       }
@@ -162,7 +161,6 @@ export default function AdminProductEditScreen() {
     countInStock,
     description,
     descriptionAm,
-    bulky,
   }) => {
     try {
       dispatch({ type: 'UPDATE_REQUEST' });
@@ -178,7 +176,6 @@ export default function AdminProductEditScreen() {
         countInStock,
         description,
         descriptionAm,
-        bulky: bulky === true,
       });
       dispatch({ type: 'UPDATE_SUCCESS' });
       toast.success('Product updated successfully');
@@ -378,16 +375,6 @@ export default function AdminProductEditScreen() {
               <div className="mb-4">
                 <label htmlFor="descriptionAm">Description in Amharic (optional)</label>
                 <textarea lang="am" rows={4} className="w-full" id="descriptionAm" placeholder="የምርቱ መግለጫ" {...register('descriptionAm')} />
-              </div>
-              <div className="mb-4">
-                <label className="flex items-start gap-2">
-                  <input type="checkbox" className="mt-1 h-4 w-4" {...register('bulky')} />
-                  <span>
-                    Bulky / bulk item (for example chairs, bins). It can be ordered even when out of stock, the customer
-                    pays an advance, and delivery is by an external provider. Leave unticked for small items
-                    (handcrafts, souvenirs), which stay cash on delivery.
-                  </span>
-                </label>
               </div>
               <div className="mb-4">
                 <button disabled={loadingUpdate} className="primary-button">

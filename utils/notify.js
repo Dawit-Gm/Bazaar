@@ -20,12 +20,17 @@ const esc = (s) =>
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
 
-export async function sendTelegram(html) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatIds = (process.env.TELEGRAM_CHAT_IDS || '')
+// Also accepts the spellings TELEGRAM_TOKEN and TELEGRAM_CHAT_ID, in case the variable was named that way.
+const getToken = () => (process.env.TELEGRAM_BOT_TOKEN || process.env.TELEGRAM_TOKEN || '').trim();
+const getChatIds = () =>
+  (process.env.TELEGRAM_CHAT_IDS || process.env.TELEGRAM_CHAT_ID || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+
+export async function sendTelegram(html) {
+  const token = getToken();
+  const chatIds = getChatIds();
   if (!token || chatIds.length === 0) {
     console.warn('[notify] Telegram is not configured, skipping');
     return false;
@@ -67,9 +72,17 @@ export async function sendTelegram(html) {
 // Used by /api/admin/notify-test: sends one test message and says exactly what went wrong.
 // Never returns the token.
 export async function testTelegram() {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatIds = (process.env.TELEGRAM_CHAT_IDS || '').split(',').map((x) => x.trim()).filter(Boolean);
-  const report = { tokenSet: Boolean(token), chatIdsCount: chatIds.length, bot: null, chats: [], hints: [] };
+  const token = getToken();
+  const chatIds = getChatIds();
+  const report = {
+    tokenSet: Boolean(token),
+    chatIdsCount: chatIds.length,
+    // names only (never values) of every environment variable that looks Telegram-related: shows typos
+    telegramVariableNamesFound: Object.keys(process.env).filter((k) => /telegram|^tg_/i.test(k)),
+    bot: null,
+    chats: [],
+    hints: [],
+  };
   if (!token) report.hints.push('TELEGRAM_BOT_TOKEN is not set (check .env locally, or Vercel > Settings > Environment Variables, then redeploy).');
   if (chatIds.length === 0) report.hints.push('TELEGRAM_CHAT_IDS is empty. Put your numeric chat id there (comma separated for several people).');
   if (!token) return report;
@@ -114,7 +127,6 @@ export function newOrderMessage(order) {
   const where = [c.city, c.address].filter(Boolean).join(', ');
   return [
     `🛒 <b>New order request #${esc(String(order._id).slice(-6).toUpperCase())}</b>`,
-    ...(order.paymentMethod === 'ADVANCE' ? ['📦 <b>BULK ORDER: advance payment needed, external delivery</b>'] : []),
     '',
     `👤 ${esc(c.name)}`,
     `📞 ${esc(c.phone)}`,
@@ -139,10 +151,10 @@ export async function notifyOrderEvent(order, headline) {
     const c = order.customer || {};
     const dep = Number(order.depositAmount) || 0;
     const money_line =
-      order.paymentMethod === 'ADVANCE' && order.shippingPrice != null && dep > 0
-        ? `Total ETB ${money(order.totalPrice)}: deposit ETB ${money(dep)}${order.depositPaidAt ? ' (received)' : ' (not received yet)'}, rest on delivery ETB ${money(order.totalPrice - dep)}`
+      order.shippingPrice != null && dep > 0
+        ? `Total ETB ${money(order.totalPrice)}: advance ETB ${money(dep)}${order.depositPaidAt ? ' (received)' : ' (not received yet)'}, rest ETB ${money(order.totalPrice - dep)}`
         : order.shippingPrice != null
-        ? `Items ETB ${money(order.itemsPrice)} + delivery ETB ${money(order.shippingPrice)} = cash due <b>ETB ${money(order.totalPrice)}</b>`
+        ? `Items ETB ${money(order.itemsPrice)} + delivery ETB ${money(order.shippingPrice)} = total <b>ETB ${money(order.totalPrice)}</b>`
         : `Items total ETB ${money(order.itemsPrice)} (delivery not quoted)`;
     return await sendTelegram(
       [

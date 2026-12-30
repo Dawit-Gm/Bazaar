@@ -20,7 +20,7 @@ export default async function handler(req, res) {
 
   await db.connect();
   const product = await Product.findById(id)
-    .select('name slug price countInStock image bulky')
+    .select('name slug price countInStock image')
     .lean();
   if (!product) return res.status(404).json({ message: 'Product not found' });
 

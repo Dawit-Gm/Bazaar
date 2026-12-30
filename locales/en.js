@@ -1,4 +1,4 @@
-// Destination in : locales/en.js  (replaces the whole file)
+// Destination in: locales/en.js  (replaces the whole file)
 //
 // English strings. Every key here must also exist in locales/am.js (run: npm run check:i18n).
 // Use {name} for values that are filled in, e.g. t('cart.open', { count: 3 }).
@@ -10,9 +10,9 @@ module.exports = {
     am: 'አማርኛ',
   },
   announce: {
-    cod: 'Cash on delivery',
-    deliveryLong: 'Delivery price confirmed before you pay',
-    deliveryShort: 'Pay when it arrives',
+    cod: 'We call you to confirm every order',
+    deliveryLong: 'Delivery price confirmed before you decide',
+    deliveryShort: 'Confirmed by phone',
   },
   nav: {
     home: 'Bazaar, home',
@@ -46,8 +46,7 @@ module.exports = {
     shop: 'Shop the collection',
     close: 'Close cart',
     subtotal: 'Subtotal',
-    note: 'Delivery is arranged separately. We tell you the delivery price after we check your items, and you pay cash on delivery. Nothing is charged now.',
-    noteBulk: 'Your cart has a bulk item. We call you to confirm availability and delivery, and an advance payment (part or all) is needed before it is delivered. Small items are paid on delivery.',
+    note: 'Delivery is arranged separately. We call you to confirm the items, the delivery price and the payment. Nothing is charged now.',
     review: 'Review cart and send request',
     continue: 'Continue shopping',
     decrease: 'Decrease quantity',
@@ -63,8 +62,8 @@ module.exports = {
     quickAdd: 'Quick add',
     inStock: 'In stock',
     unavailable: 'Unavailable',
-    onRequest: 'Available to order',
-    bulkNote: 'Bulk item: we confirm availability and delivery by phone, and an advance payment is needed before delivery.',
+    onRequest: 'Available on request',
+    onRequestShort: 'On request',
     price: 'Price',
     category: 'Category',
     brand: 'Brand',
@@ -76,7 +75,7 @@ module.exports = {
     call: 'Call',
   },
   logo: {
-    tagline: 'Ethiopian crafts',
+    tagline: 'Ethiopian crafts, Plastic products...',
   },
   footer: {
     tagline: 'Authentic Ethiopian handcrafts and household essentials, delivered in Addis Ababa.',
@@ -87,9 +86,9 @@ module.exports = {
     about: 'About Bazaar',
     how: 'How ordering works',
     step1: 'Send an order request',
-    step2: 'We check the goods and tell you the delivery price',
-    step3: 'Pay cash on delivery (bulk items: advance payment)',
+    step2: 'We check the goods and call you with the delivery price',
+    step3: 'We agree on payment and delivery by phone',
     visit: 'Visit or call',
-    copyright: 'Copyright © 2026 Bazaar. Addis Ababa, Ethiopia.',
+    copyright: 'Copyright © 2027 Bazaar. Addis Ababa, Ethiopia.',
   },
 };

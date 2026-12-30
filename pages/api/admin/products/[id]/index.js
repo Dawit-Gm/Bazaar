@@ -40,7 +40,6 @@ function validate(body, currentSlug) {
   const price = blank(b.price) ? NaN : Number(b.price);
   const countInStock = blank(b.countInStock) ? NaN : Number(b.countInStock);
   const image = parseImages(b.image);
-  const bulky = b.bulky === true || b.bulky === 'true';
 
   if (!name) return { error: 'Name is required' };
   if (!slug || /[\/?#\\]/.test(slug)) return { error: 'Slug is required and cannot contain / ? # or \\' };
@@ -53,7 +52,7 @@ function validate(body, currentSlug) {
   }
   if (!image) return { error: 'Add 1-10 image links (https://... or /images/...) separated by commas' };
 
-  return { data: { name, nameAm, slug, category, brand, location, description, descriptionAm, price, countInStock, image, bulky } };
+  return { data: { name, nameAm, slug, category, brand, location, description, descriptionAm, price, countInStock, image } };
 }
 
 export default async function handler(req, res) {

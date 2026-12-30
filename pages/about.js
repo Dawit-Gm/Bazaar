@@ -6,7 +6,7 @@ import { SITE_URL } from '../utils/site';
 
 const TITLE = 'About Us — Ethiopian Handcrafts & Household Essentials';
 const DESCRIPTION =
-  'Bazaar is an Ethiopian online shop for authentic souvenirs and handicrafts — wood and leather crafts, metalwork, religious artifacts, beaded work — plus household essentials and women’s products. Fair prices in ETB, cash on delivery in Addis Ababa.';
+  'Bazaar is an Ethiopian online shop for authentic souvenirs and handicrafts — wood and leather crafts, metalwork, religious artifacts, beaded work — plus household essentials and women’s products. Fair prices in ETB, delivery arranged by phone in Addis Ababa.';
 
 const categories = [
   {
@@ -27,7 +27,7 @@ const steps = [
   { title: 'Choose', text: 'Browse the shop and send us your order request. No payment is taken online.' },
   { title: 'We confirm', text: 'We check the items and reach out to agree on the product and where it should go.' },
   { title: 'Delivery price', text: 'We tell you the delivery price after we have checked the goods. You decide whether to go ahead.' },
-  { title: 'Pay on delivery', text: 'Our trusted delivery partners bring your order and you pay cash on delivery.' },
+  { title: 'Payment and delivery', text: 'We call you to agree on payment, and our trusted delivery partners bring your order.' },
 ];
 
 export default function AboutPage() {

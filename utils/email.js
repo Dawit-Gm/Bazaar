@@ -1,4 +1,4 @@
-// Destination in: utils/email.js  (new file)
+// Destination in : utils/email.js  (replaces the whole file)
 //
 // Sends transactional email through the Resend HTTP API (no extra npm package needed).
 // Env: EMAIL_API_KEY (secret) and EMAIL_FROM, e.g.  Bazaar <no-reply@bazaar.et>
@@ -56,9 +56,9 @@ export async function sendEmail({ to, subject, html, text }) {
 function layout(title, intro, buttonLabel, url, outro) {
   const html = `<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;background:#f6f6f6;margin:0;padding:24px">
 <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:8px;padding:24px">
-<h2 style="margin:0 0 12px;color:#166534">${esc(title)}</h2>
+<h2 style="margin:0 0 12px;color:#1C1917">${esc(title)}</h2>
 <p style="line-height:1.5;color:#222">${intro}</p>
-<p style="margin:24px 0"><a href="${esc(url)}" style="background:#16a34a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;display:inline-block">${esc(buttonLabel)}</a></p>
+<p style="margin:24px 0"><a href="${esc(url)}" style="background:#B45309;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:6px;display:inline-block">${esc(buttonLabel)}</a></p>
 <p style="line-height:1.5;color:#555;font-size:13px">If the button does not work, copy this link into your browser:<br>${esc(url)}</p>
 <p style="line-height:1.5;color:#555;font-size:13px">${outro}</p>
 <p style="color:#999;font-size:12px;margin-top:24px">Bazaar.et</p>
@@ -93,5 +93,26 @@ export function resetEmailMessage(name, token) {
       'This link works for 1 hour and can be used once. If you did not ask for this, you can ignore this email: your password stays the same.'
     ),
     text: `Hello ${name},\n\nReset your Bazaar password (link works for 1 hour):\n${url}\n\nIf you did not ask for this, ignore this email.`,
+  };
+}
+
+// "The price for your order is ready": sent when you quote an order (see pages/api/admin/orders/[id].js).
+export function orderQuotedMessage(name, order) {
+  const url = `${SITE_URL}/orders`;
+  const total = Number(order.totalPrice || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const dep = Number(order.depositAmount) || 0;
+  const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const lines = (order.items || []).map((it) => `${it.quantity} x ${it.name}`);
+  const extra = dep > 0 ? ` An advance payment of ETB ${fmt(dep)} is needed, as we agree by phone.` : '';
+  return {
+    subject: 'The price for your Bazaar order is ready',
+    html: layout(
+      'Your order price is ready',
+      `Hello ${esc(name)}, we checked your order (${esc(lines.join(', '))}). The total with delivery is <b>ETB ${esc(total)}</b>.${esc(extra)} Please review it and accept or decline.`,
+      'View my order',
+      url,
+      'You can also tell us by phone. If you did not place this order, ignore this email.'
+    ),
+    text: `Hello ${name},\n\nWe checked your order (${lines.join(', ')}). The total with delivery is ETB ${total}.${extra}\nPlease review it and accept or decline:\n${url}\n\nYou can also tell us by phone.`,
   };
 }

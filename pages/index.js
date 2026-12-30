@@ -1,4 +1,4 @@
-// Destination in : pages/index.js  (replaces the whole file)
+// Destination in: pages/index.js  (replaces the whole file)
 import React, { useContext } from 'react';
 import Layout from '../components/Layout';
 import ProductItem from '../components/ProductItem';
@@ -24,9 +24,6 @@ export default function Home({ products, categories }) {
     const quantity = existItem ? existItem.quantity + 1 : 1;
     const { data } = await axios.get(`/api/products/${product._id}`);
 
-    if (!data.bulky && data.countInStock < quantity) {
-      return toast.error('Sorry. Product is out of stock');
-    }
     dispatch({ type: 'CART_ADD_ITEM', payload: { ...product, quantity } });
     toast.success('Product added to the cart');
   };

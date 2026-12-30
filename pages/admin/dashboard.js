@@ -1,4 +1,4 @@
-// Destination in: pages/admin/dashboard.js  (replaces the whole file)
+// Destination in : pages/admin/dashboard.js  (replaces the whole file)
 import axios from 'axios';
 import Link from 'next/link';
 import React, { useEffect, useReducer } from 'react';
@@ -94,7 +94,7 @@ function AdminDashboardScreen() {
                 <Card value={o.confirmed ?? 0} label="Confirmed, to dispatch" highlight={(o.confirmed ?? 0) > 0} />
                 <Card value={o.dispatched ?? 0} label="On the way" />
                 <Card value={o.delivered ?? 0} label="Delivered" />
-                <Card value={etb(summary.deliveredSales)} label="Delivered sales (cash)" />
+                <Card value={etb(summary.deliveredSales)} label="Delivered sales" />
               </div>
 
               <h2 className="mb-2 mt-6 text-lg">Shop</h2>

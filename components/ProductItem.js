@@ -17,8 +17,8 @@ export default function ProductItem({ product, addToCartHandler }) {
   const href = `/product/${product.slug}`;
   const image = Array.isArray(product.image) ? product.image[0] : product.image;
   const stock = Number(product.countInStock) || 0;
-  const soldOut = stock <= 0 && product.bulky !== true; // bulky items can still be ordered
-  const lowStock = !soldOut && stock <= 3;
+  const onRequest = stock <= 0; // still orderable: we get it for the customer and call to confirm
+  const lowStock = !onRequest && stock <= 3;
   const created = product.createdAt ? new Date(product.createdAt).getTime() : 0;
   const isNew = created > NEW_SINCE;
 
@@ -33,7 +33,7 @@ export default function ProductItem({ product, addToCartHandler }) {
               fill
               sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
               className={`object-cover transition-transform duration-500 group-hover:scale-105 ${
-                soldOut ? 'opacity-60' : ''
+                ''
               }`}
             />
           ) : (
@@ -44,12 +44,12 @@ export default function ProductItem({ product, addToCartHandler }) {
         </Link>
 
         <div className="pointer-events-none absolute left-2 top-2 flex flex-col gap-1">
-          {soldOut && (
+          {onRequest && (
             <span className="rounded bg-ink px-2 py-1 text-[0.6875rem] font-medium uppercase tracking-wider text-ivory">
-              {t('product.soldOut')}
+              {t('product.onRequestShort')}
             </span>
           )}
-          {!soldOut && isNew && (
+          {!onRequest && isNew && (
             <span className="rounded bg-clay px-2 py-1 text-[0.6875rem] font-medium uppercase tracking-wider text-white">
               {t('product.isNew')}
             </span>
@@ -61,7 +61,7 @@ export default function ProductItem({ product, addToCartHandler }) {
           )}
         </div>
 
-        {!soldOut && (
+        {(
           <button
             type="button"
             onClick={() => addToCartHandler(product)}

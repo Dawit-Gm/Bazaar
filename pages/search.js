@@ -61,8 +61,8 @@ export default function Search(props) {
 
       // Live stock and price come from the API, not from the (cached) page
       const { data } = await axios.get(`/api/products/${product._id}`);
-      if (!data || (!data.bulky && data.countInStock < quantity)) {
-        toast.error('Sorry. Product is out of stock');
+      if (!data) {
+        toast.error('Could not add to cart. Please try again.');
         return;
       }
       dispatch({
@@ -75,7 +75,6 @@ export default function Search(props) {
           price: data.price,
           image: Array.isArray(product.image) ? product.image.slice(0, 1) : [], // small cookie
           countInStock: data.countInStock,
-          bulky: data.bulky === true,
           quantity,
         },
       });
@@ -264,7 +263,7 @@ export async function getServerSideProps({ query, res }) {
 
   const productDocs = await Product.find(
     filters,
-    'name nameAm slug category brand price image countInStock bulky createdAt updatedAt'
+    'name nameAm slug category brand price image countInStock createdAt updatedAt'
   )
     .sort(sort)
     .skip((page - 1) * PAGE_SIZE)

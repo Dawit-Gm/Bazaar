@@ -1,4 +1,4 @@
-// Destination in : pages/api/orders/[id].js
+// Destination in : pages/api/orders/[id].js  (replaces the whole file)
 //
 // What a CUSTOMER may do with their own order request:
 //   PUT { "action": "accept" }  quoted  -> confirmed   (they accept the delivery price)
@@ -62,13 +62,15 @@ export default async function handler(req, res) {
       let cancelled;
       await session.withTransaction(async () => {
         cancelled = await Order.findOneAndUpdate(
-          { _id: id, user: token._id, status: { $in: ['pending', 'quoted'] } },
+          // after a deposit was paid the customer must phone us (refund / change is handled by you)
+          { _id: id, user: token._id, status: { $in: ['pending', 'quoted'] }, depositPaidAt: null },
           { $set: { status: 'cancelled' } },
           { returnDocument: 'after', session }
         );
         if (!cancelled) throw fail(409, CHANGED);
         for (const it of cancelled.items) {
-          await Product.updateOne({ _id: it.product }, { $inc: { countInStock: it.quantity } }, { session });
+          const back = it.reserved ?? it.quantity; // back-ordered units were never taken from stock
+          if (back > 0) await Product.updateOne({ _id: it.product }, { $inc: { countInStock: back } }, { session });
         }
       });
       await notifyOrderEvent(cancelled, '❌ Customer CANCELLED:');

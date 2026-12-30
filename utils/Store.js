@@ -27,7 +27,6 @@ function slim(item) {
     price: Number(item.price) || 0,
     image: first ? [first] : [],
     countInStock: Number(item.countInStock) || 0,
-    bulky: item.bulky === true, // bulky items can be ordered without stock and need an advance payment
     quantity: Math.max(1, Math.floor(Number(item.quantity) || 1)),
   };
 }

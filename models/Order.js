@@ -9,11 +9,10 @@ const orderItemSchema = new mongoose.Schema(
     slug: { type: String, required: true },
     image: { type: String },
     price: { type: Number, required: true, min: 0 }, // ETB
-    quantity: { type: Number, required: true, min: 1, max: 200 },
+    quantity: { type: Number, required: true, min: 1, max: 10000 },
     // How many units were taken from stock for this order. Less than `quantity` = back order
     // (we must get the rest). Cancelling returns exactly this many. Missing on older orders = all of it.
     reserved: { type: Number, min: 0 },
-    bulky: { type: Boolean, default: false },
   },
   { _id: false }
 );
@@ -30,11 +29,11 @@ const orderSchema = new mongoose.Schema(
       address: { type: String, trim: true, maxlength: 200 },
       note: { type: String, trim: true, maxlength: 300 },
     },
-    // COD     = small items, customer pays cash on delivery.
-    // ADVANCE = the order contains a bulky item: external delivery, customer pays a deposit (or all)
-    //           before dispatch, the rest (if any) on delivery.
-    paymentMethod: { type: String, enum: ['COD', 'ADVANCE'], default: 'COD' },
-    depositAmount: { type: Number, default: null, min: 0 }, // ETB, set when you quote (ADVANCE only)
+    // Payment is agreed by phone with every customer. ARRANGED = new orders. COD = older orders.
+    paymentMethod: { type: String, enum: ['COD', 'ARRANGED'], default: 'ARRANGED' },
+    // Optional advance payment you ask for (any order): it is shown to the customer, and the order
+    // cannot be marked "on the way" until you press "Deposit received".
+    depositAmount: { type: Number, default: null, min: 0 }, // ETB, optional, set when you quote
     depositPaidAt: { type: Date }, // set by you when the money arrived
     shopMessage: { type: String, trim: true, maxlength: 300 }, // visible to the customer (availability, payment details)
     itemsPrice: { type: Number, required: true, min: 0 },
