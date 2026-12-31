@@ -15,6 +15,43 @@ import { useT, formatPrice, productNames } from '../utils/i18n';
 // Same limit as MAX_QTY in pages/api/orders/index.js
 const MAX_QTY = 10000;
 
+// Quantity box: type any number (up to MAX_QTY); it is saved when you leave the box or press Enter.
+// The parent gives it a `key` that changes with the saved quantity, so it restarts after a save.
+function QtyInput({ value, disabled, onCommit }) {
+  const [text, setText] = useState(String(value));
+  const commit = () => {
+    const n = Math.floor(Number(text));
+    if (!Number.isFinite(n) || n < 1) {
+      setText(String(value));
+      return;
+    }
+    const q = Math.min(n, MAX_QTY);
+    setText(String(q));
+    if (q !== value) onCommit(q);
+  };
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min="1"
+      max={MAX_QTY}
+      value={text}
+      disabled={disabled}
+      aria-label="Quantity"
+      className="!min-h-0 !w-16 !rounded-none !border-0 !px-1 !py-2 text-center text-sm tabular-nums !shadow-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+      onChange={(e) => setText(e.target.value)}
+      onFocus={(e) => e.target.select()}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
+
 export default function CartDrawer({ open, onClose }) {
   const { state, dispatch } = useContext(Store);
   const { t, locale } = useT();
@@ -122,7 +159,12 @@ export default function CartDrawer({ open, onClose }) {
                           >
                             <MinusIcon className="h-4 w-4" />
                           </button>
-                          <span className="min-w-[2rem] text-center text-sm tabular-nums">{item.quantity}</span>
+                          <QtyInput
+                            key={`${item._id}-${item.quantity}`}
+                            value={item.quantity}
+                            disabled={busySlug === item.slug}
+                            onCommit={(q) => changeQty(item, q)}
+                          />
                           <button
                             aria-label={t('cart.increase')}
                             disabled={item.quantity >= max || busySlug === item.slug}
