@@ -1,10 +1,11 @@
+
 // Destination in: pages/cart.js  (replaces the whole file)
 import Image from 'next/image';
 import Link from 'next/link';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import XCircleIcon from '@heroicons/react/24/outline/XCircleIcon';
 import Layout from '../components/Layout';
-import { useLocale, productNames } from '../utils/i18n';
+import { useLocale, useT, productNames } from '../utils/i18n';
 import { Store } from '../utils/Store';
 import dynamic from 'next/dynamic';
 import axios from 'axios';
@@ -65,6 +66,7 @@ const newKey = () =>
 
 function CartScreen() {
   const locale = useLocale();
+  const { t } = useT();
   const { state, dispatch } = useContext(Store);
   const {
     cart: { cartItems },
@@ -177,7 +179,9 @@ function CartScreen() {
             them), the delivery price and the payment. You decide then.
           </p>
           <div className="mb-4">{callButton}</div>
-          <Link href="/">Continue shopping</Link>
+          <Link href="/search" className="btn-secondary">
+            {t('cart.continue')}
+          </Link>
         </div>
       </Layout>
     );
@@ -185,10 +189,20 @@ function CartScreen() {
 
   return (
     <Layout title="Shopping Cart">
-      <h1 className="mb-4 text-xl">Shopping Cart</h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <h1 className="text-xl">Shopping Cart</h1>
+        {cartItems.length > 0 && (
+          <Link href="/search" className="text-sm underline underline-offset-4 hover:text-clay">
+            &larr; {t('cart.continue')}
+          </Link>
+        )}
+      </div>
       {cartItems.length === 0 ? (
         <div>
-          Cart is empty. <Link href="/">Go shopping</Link>
+          Cart is empty.{' '}
+          <Link href="/search" className="underline underline-offset-4">
+            {t('cart.shop')}
+          </Link>
         </div>
       ) : (
         <div className="grid md:grid-cols-4 md:gap-5">
@@ -226,9 +240,9 @@ function CartScreen() {
                       <QtyInput key={`${item._id}-${item.quantity}`} value={item.quantity} onCommit={(q) => updateCartHandler(item, q)} />
                     </td>
                     <td className="p-5 text-right">ETB&nbsp;{item.price}</td>
-                    <td className="p-5 text-center">
-                      <button onClick={() => removeItemHandler(item)} aria-label="Remove item">
-                        <XCircleIcon className="h-5 w-5"></XCircleIcon>
+                    <td className="px-5 py-3 text-center">
+                      <button onClick={() => removeItemHandler(item)} aria-label="Remove item" className="rounded p-2 hover:bg-sand">
+                        <XCircleIcon className="h-6 w-6"></XCircleIcon>
                       </button>
                     </td>
                   </tr>
@@ -253,7 +267,7 @@ function CartScreen() {
                 </Link>
               </div>
             ) : (
-              <form onSubmit={(e) => handleSubmit(submitHandler)(e)} className="mb-4">
+              <form onSubmit={(e) => handleSubmit(submitHandler)(e)} className="mb-2">
                 <div className="mb-2">
                   <label htmlFor="name">Name</label>
                   <input
@@ -316,7 +330,11 @@ function CartScreen() {
               </form>
             )}
 
+            <p className="mb-3 mt-6 text-center text-sm text-gray-600">Or call us to order</p>
             {callButton}
+            <Link href="/search" className="btn-secondary mt-4 block w-full text-center">
+              {t('cart.continue')}
+            </Link>
           </div>
         </div>
       )}
