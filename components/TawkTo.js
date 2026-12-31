@@ -85,7 +85,8 @@ const TawkTo = () => {
     script.async = true;
     script.src = `https://embed.tawk.to/${propertyId}/${widgetId}`;
     script.charset = 'UTF-8';
-    script.setAttribute('crossorigin', '*');
+    // No crossorigin attribute: loading the chat script in CORS mode made the browser block it
+    // whenever tawk.to answered without CORS headers (wrong id, domain not allowed, error page).
 
     const firstScript = document.getElementsByTagName('script')[0];
     firstScript.parentNode.insertBefore(script, firstScript);
