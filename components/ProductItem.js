@@ -65,7 +65,7 @@ export default function ProductItem({ product, addToCartHandler }) {
           <button
             type="button"
             onClick={() => addToCartHandler(product)}
-            className="absolute inset-x-2 bottom-2 hidden items-center justify-center gap-1.5 rounded bg-ivory/95 py-2.5 text-sm font-medium text-ink transition hover:bg-ink hover:text-ivory focus-visible:opacity-100 md:inline-flex md:translate-y-1 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100"
+            className="absolute inset-x-2 bottom-2 inline-flex items-center justify-center gap-1.5 rounded bg-ivory/95 py-2.5 text-sm font-medium text-ink transition hover:bg-ink hover:text-ivory focus-visible:opacity-100 md:translate-y-1 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100"
           >
             <PlusIcon className="h-4 w-4" />
             {t('product.quickAdd')}
@@ -78,19 +78,7 @@ export default function ProductItem({ product, addToCartHandler }) {
           <h3 className="line-clamp-2 font-serif text-base leading-snug">{title}</h3>
           {subtitle && <p className="mt-0.5 truncate text-sm text-stone">{subtitle}</p>}
         </Link>
-        <div className="mt-1.5 flex items-center justify-between gap-2">
-          <p className="text-sm font-medium tabular-nums">{formatPrice(product.price, locale)}</p>
-          {/* Phones have no hover, and a bar on top of the photo hid the product. So on phones the
-              add button is a small round "+" next to the price, outside the picture. */}
-          <button
-            type="button"
-            onClick={() => addToCartHandler(product)}
-            aria-label={`${t('product.quickAdd')}: ${title}`}
-            className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-ink text-ink transition hover:bg-ink hover:text-ivory md:hidden"
-          >
-            <PlusIcon className="h-5 w-5" />
-          </button>
-        </div>
+        <p className="mt-1.5 text-sm font-medium tabular-nums">{formatPrice(product.price, locale)}</p>
       </div>
     </div>
   );
