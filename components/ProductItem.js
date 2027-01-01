@@ -61,6 +61,17 @@ export default function ProductItem({ product, addToCartHandler }) {
           )}
         </div>
 
+        {/* Phones (no hover): a small see-through round "+" in the bottom corner of the photo.
+            The extra hit area (before:-inset-1.5) keeps it easy to tap. */}
+        <button
+          type="button"
+          onClick={() => addToCartHandler(product)}
+          aria-label={`${t('product.quickAdd')}: ${title}`}
+          className="absolute bottom-2 right-2 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/80 bg-ink/35 text-white backdrop-blur-[2px] before:absolute before:-inset-1.5 before:content-[''] active:bg-ink/60 md:hidden"
+        >
+          <PlusIcon className="h-5 w-5" strokeWidth={2} />
+        </button>
+
         {(
           <button
             type="button"
@@ -78,19 +89,7 @@ export default function ProductItem({ product, addToCartHandler }) {
           <h3 className="line-clamp-2 font-serif text-base leading-snug">{title}</h3>
           {subtitle && <p className="mt-0.5 truncate text-sm text-stone">{subtitle}</p>}
         </Link>
-        <div className="mt-1.5 flex items-center justify-between gap-2">
-          <p className="text-sm font-medium tabular-nums">{formatPrice(product.price, locale)}</p>
-          {/* Phones have no hover, and a bar on top of the photo hid the product. So on phones the
-              add button is a small round "+" next to the price, outside the picture. */}
-          <button
-            type="button"
-            onClick={() => addToCartHandler(product)}
-            aria-label={`${t('product.quickAdd')}: ${title}`}
-            className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-ink text-ink transition hover:bg-ink hover:text-ivory md:hidden"
-          >
-            <PlusIcon className="h-5 w-5" />
-          </button>
-        </div>
+        <p className="mt-1.5 text-sm font-medium tabular-nums">{formatPrice(product.price, locale)}</p>
       </div>
     </div>
   );
