@@ -1,4 +1,4 @@
-// Destination in: pages/cart.js  (replaces the whole file)
+// Destination in : pages/cart.js  (replaces the whole file)
 import Image from 'next/image';
 import Link from 'next/link';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -239,9 +239,9 @@ function CartScreen() {
                       <QtyInput key={`${item._id}-${item.quantity}`} value={item.quantity} onCommit={(q) => updateCartHandler(item, q)} />
                     </td>
                     <td className="p-5 text-right">ETB&nbsp;{item.price}</td>
-                    <td className="px-5 py-3 text-center">
-                      <button onClick={() => removeItemHandler(item)} aria-label="Remove item" className="rounded p-2 hover:bg-sand">
-                        <XCircleIcon className="h-6 w-6"></XCircleIcon>
+                    <td className="p-5 text-center">
+                      <button onClick={() => removeItemHandler(item)} aria-label="Remove item">
+                        <XCircleIcon className="h-5 w-5"></XCircleIcon>
                       </button>
                     </td>
                   </tr>
@@ -266,7 +266,7 @@ function CartScreen() {
                 </Link>
               </div>
             ) : (
-              <form onSubmit={(e) => handleSubmit(submitHandler)(e)} className="mb-2">
+              <form onSubmit={(e) => handleSubmit(submitHandler)(e)} className="mb-4">
                 <div className="mb-2">
                   <label htmlFor="name">Name</label>
                   <input
@@ -329,11 +329,7 @@ function CartScreen() {
               </form>
             )}
 
-            <p className="mb-3 mt-6 text-center text-sm text-gray-600">Or call us to order</p>
             {callButton}
-            <Link href="/search" className="btn-secondary mt-4 block w-full text-center">
-              {t('cart.continue')}
-            </Link>
           </div>
         </div>
       )}

@@ -1,3 +1,4 @@
+
 // Destination in : pages/product/[slug].js  (replaces the whole file)
 import axios from 'axios';
 import Head from 'next/head';
@@ -158,7 +159,7 @@ export default function ProductScreen({ product }) {
             <li>{t('product.status')}: {inStock ? t('product.inStock') : t('product.onRequest')}</li>
             <li>{t('product.description')}: {productDescription(product, locale)}</li>
           </ul>
-          <div style={{ display: 'flex' }}>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
             <button className="primary-button" onClick={addToCartHandler}>
               {t('product.add')}
             </button>
