@@ -67,7 +67,7 @@ export default function ProductItem({ product, addToCartHandler }) {
           type="button"
           onClick={() => addToCartHandler(product)}
           aria-label={`${t('product.quickAdd')}: ${title}`}
-          className="absolute bottom-2 right-2 inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink bg-ink/35 text-white backdrop-blur-[2px] before:absolute before:-inset-1.5 before:content-[''] active:bg-ink/60 md:hidden"
+          className="absolute bottom-2 right-2 inline-flex h-9 w-9 items-center justify-center rounded-full border border-ink bg-ivory/70 text-ink backdrop-blur-sm before:absolute before:-inset-1.5 before:content-[''] active:bg-ivory md:hidden"
         >
           <PlusIcon className="h-5 w-5" strokeWidth={2} />
         </button>
